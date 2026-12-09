@@ -13,6 +13,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Official pages that users need, and reserved example names
 const ALLOWED_HOSTS = [
+  'github.com',
   'localhost', '127.0.0.1', 'example.com', 'staging.example.com',
   'api.groq.com', 'console.groq.com', 'api.openai.com', 'platform.openai.com', 'generativelanguage.googleapis.com', 'aistudio.google.com',
   'api.anthropic.com', 'console.anthropic.com', 'openrouter.ai', 'ollama.com', 'nodejs.org',
@@ -24,7 +25,8 @@ const PRIVATE_FILES = /\.(java|cs|csproj|py|go)$|(^|\/)(pom\.xml|go\.mod.*|remot
 const RULES = [
   ['a key', /\b(gsk_|sk-|gh[pousr]_|github_pat_|npm_|AIza|AKIA)[A-Za-z0-9_-]{16,}/],
   ['an email address', /[\w.+-]+@(?!example\.(com|org))[\w-]+\.(com|org|net|io|in|co|dev|ai)\b/i],
-  ['a GitHub profile or repository', /github\.com\/[\w-]+/i],
+  // Only the project's own repository may be linked
+  ['a GitHub profile or repository', /github\.com\/(?!tarasu2008Guidesly\/testwhisper(?![\w-]))[\w-]+/i],
   ['a personal folder', /([A-Z]:\\Users\\|\/Users\/|\/home\/)\w+/],
 ];
 
@@ -36,7 +38,9 @@ export function checkText(text, privateWords = []) {
     const add = (what) => problems.push({ line: index + 1, what });
     for (const [what, pattern] of RULES) if (pattern.test(line)) add(what);
     for (const [, host] of line.matchAll(/https?:\/\/([\w.-]+)/g)) if (!ALLOWED_HOSTS.includes(host)) add(`the website ${host}`);
-    for (const word of privateWords) if (line.toLowerCase().includes(word.toLowerCase())) add('a word from .release-private.txt');
+    // The project's own repository link is allowed, even though it contains the owner's name
+    const rest = line.replace(/github\.com\/tarasu2008Guidesly\/testwhisper(?![\w-])/gi, '');
+    for (const word of privateWords) if (rest.toLowerCase().includes(word.toLowerCase())) add('a word from .release-private.txt');
   });
   return problems;
 }

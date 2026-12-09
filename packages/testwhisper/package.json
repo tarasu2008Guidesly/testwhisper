@@ -1,6 +1,6 @@
 {
   "name": "testwhisper",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Write Playwright tests in plain English. Safe AI browser tools with a local Ollama model or the AI service you choose.",
   "keywords": [
     "testing",
@@ -12,6 +12,15 @@
     "llm"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/tarasu2008Guidesly/testwhisper#readme",
+  "bugs": {
+    "url": "https://github.com/tarasu2008Guidesly/testwhisper/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarasu2008Guidesly/testwhisper.git",
+    "directory": "packages/testwhisper"
+  },
   "type": "commonjs",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -1,6 +1,6 @@
 {
   "name": "create-testwhisper",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "One command to set up Playwright tests with AI: npm init testwhisper@latest",
   "keywords": [
     "testing",
@@ -10,6 +10,15 @@
     "create"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/tarasu2008Guidesly/testwhisper#readme",
+  "bugs": {
+    "url": "https://github.com/tarasu2008Guidesly/testwhisper/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarasu2008Guidesly/testwhisper.git",
+    "directory": "packages/create-testwhisper"
+  },
   "type": "module",
   "bin": {
     "create-testwhisper": "index.mjs"

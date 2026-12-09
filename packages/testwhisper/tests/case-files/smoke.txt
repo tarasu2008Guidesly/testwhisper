@@ -1,0 +1,9 @@
+Test case: Home page opens
+Steps:
+Open the home page
+Check that "Shop" appears
+
+TC-02: Search finds a product
+Open the home page
+Type "lamp" in Search and press Enter
+Expected result: "Desk lamp" is shown

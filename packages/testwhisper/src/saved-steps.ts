@@ -7,7 +7,7 @@ import type { AiStep } from './agent';
  * Steps of instructions that passed, saved as readable files in .testwhisper/. Commit them to git.
  * Repeating them needs no AI: it is fast, free, and the same every time.
  */
-export type SavedStep = Pick<AiStep, 'tool' | 'args'>;
+export type SavedStep = Pick<AiStep, 'tool' | 'args' | 'target'>;
 
 // Only looking around. Not needed when the steps are already known.
 const LOOKING = ['getPageElements'];
@@ -28,7 +28,7 @@ export function readSavedSteps(dir: string, instruction: string, baseURL: string
 export function saveSteps(dir: string, instruction: string, baseURL: string, steps: AiStep[]) {
   const file = fileFor(dir, instruction, baseURL);
   if (steps.some((step) => NEEDS_AI.includes(step.tool))) return fs.rmSync(file, { force: true });
-  const useful = steps.filter((step) => step.result.startsWith('SUCCESS') && !LOOKING.includes(step.tool)).map(({ tool, args }) => ({ tool, args }));
+  const useful = steps.filter((step) => step.result.startsWith('SUCCESS') && !LOOKING.includes(step.tool)).map(({ tool, args, target }) => ({ tool, args, ...(target && { target }) }));
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify({ instruction: instruction.trim(), steps: useful }, null, 2)}\n`);
 }

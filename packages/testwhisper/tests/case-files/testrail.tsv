@@ -1,0 +1,3 @@
+ID	Title	Steps	Expected
+TC-9	Help page	"Open /help
+1. Click ""Contact"""	"""Email us"" appears"

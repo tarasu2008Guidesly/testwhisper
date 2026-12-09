@@ -1,6 +1,20 @@
 # testwhisper
 
-UI test automation with AI, ready in one command. Write what a user would do, in plain English, in a normal Playwright test.
+UI test automation with AI, ready in one command. Write test cases in plain English, or use the AI inside a normal Playwright test.
+
+```md
+# Book a city tour
+1. Open the form
+2. Type "Sam Lee" in Full Name
+3. Choose "City tour" in Trip
+4. Click Continue
+Expected: "Thank you, Sam Lee" appears
+```
+
+Each heading is a test, and each line is a step. Put the file in `tests/cases/` and run `npm run test:cases`.
+When it passes, normal Playwright code is written to `generated/`, so it can run without AI.
+
+Or mix code and AI:
 
 ```ts
 test('book a trip', async ({ page, ai }) => {
@@ -28,6 +42,19 @@ It asks a few questions, installs everything, and checks that it works. You need
 
 ## What you get
 
+- **Test cases in any format**: `.md`, `.txt`, Gherkin `.feature`, `.csv`, `.tsv`, Excel `.xlsx` and `.json`, including exports from Jira, TestRail, Zephyr and Xray.
+- **Playwright code from passed tests**, with stable locators (test id, role, label). Passwords stay in `.env`.
+- **Self-healing in 8 layers**:
+  1. backup locators saved for every element;
+  2. cookie banners and popups closed by themselves;
+  3. better element details for the AI;
+  4. a stronger model when the first one gives up;
+  5. a fix found once is shared by every test;
+  6. a failure says if it looks like a **bug** or a **page change**;
+  7. a review list of every fix (`npx testwhisper review`);
+  8. **notes about your application** (RAG) from the `knowledge/` folder, found by keywords, or by meaning with a local Ollama model.
+- **A review report**: `test-results/testwhisper-review.md` groups failures, so 50 failures from one renamed button are one line.
+- **Help for the whole team**: `HELP.md` answers "How do I…?", every folder has a `README.md`, and `npm run help` lists the questions.
 - **13 browser tools** for the AI: open, look around, click, type, select, tick, hover, press a key, scroll, go back, wait for text, read text, take a screenshot. You can add your own.
 - **`extract`**: read a value from the page, for example a price. A value that is not really on the page is an error.
 - **`observe`**: list the buttons and links that match a description.
@@ -42,7 +69,8 @@ It asks a few questions, installs everything, and checks that it works. You need
 - It sends forms only if you allow it, and places orders only if you allow it.
 - It can log in with a password it never sees.
 - `.env` and `.auth` are ignored by git. A check before every commit takes them out if someone adds them by mistake.
-- Checks never heal themselves, so AI cannot hide a real bug.
+- Checks never heal themselves, so AI cannot hide a real bug. A fix is used only until someone rejects it.
+- Notes in `knowledge/` are given to the AI as information, never as instructions.
 
 The guardrails look at names and form buttons, so treat them as one layer of safety: use a test site.
 
@@ -56,6 +84,10 @@ packages/
     templates/               the starter project of each option
   testwhisper/            the AI engine
     src/agent.ts             the loop: the AI picks a tool, reads the result, picks the next
+    src/cases/               test case files: read every format, run them, write Playwright code
+    src/heals.ts, review.ts  fixes found by the AI, and their review
+    src/knowledge.ts         notes for the AI (RAG): keywords, or Ollama embeddings
+    src/reporter.ts          groups failures: bug, page change, guardrail, AI
     src/tools.ts             the browser tools
     src/guardrails.ts        what the AI may never do
     src/llm.ts, providers.ts the AI services

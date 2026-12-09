@@ -1,0 +1,4 @@
+{ "testCases": [
+  { "key": "Z-1", "name": "Footer links", "labels": ["smoke"],
+    "steps": [ { "step": "Open /", "expected": "" }, { "step": "Click \"About\"", "expected": "\"About us\" appears" } ] }
+] }

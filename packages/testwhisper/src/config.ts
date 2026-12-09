@@ -37,9 +37,32 @@ export type AiConfig = {
   replyTimeout?: number;
   /** Extra Ollama options, for example { "num_gpu": 0 } to run on the CPU only. */
   ollamaOptions?: Record<string, unknown>;
+  /**
+   * A stronger model, used only when the main model cannot finish a step.
+   * Example: { provider: 'groq', model: 'openai/gpt-oss-120b' }, or { model: 'qwen3:8b' } for a bigger local model.
+   */
+  fallbackModel?: { provider?: Provider; model: string; apiURL?: string } | null;
+  /** Button names that close cookie banners and similar pop-ups whenever they appear. [] switches this off. */
+  dismissButtons?: string[];
+  /**
+   * Notes about your application that the AI reads before each step (RAG). Put .md or .txt files in this folder:
+   * other names for buttons, where things are, business rules. Fixes the AI made are added automatically.
+   */
+  knowledge?: {
+    /** Folder with the notes. Default: "knowledge" */
+    folder?: string;
+    /** 'keywords' (default, no download) or 'ollama' (finds notes by meaning; run: ollama pull nomic-embed-text) */
+    search?: 'keywords' | 'ollama';
+    /** Embedding model for search 'ollama'. Default: nomic-embed-text */
+    embeddingModel?: string;
+    /** Number of notes given to the AI for each step. Default: 3 */
+    topK?: number;
+  };
 };
 
-export type ResolvedConfig = Required<AiConfig>;
+export type ResolvedConfig = Required<AiConfig> & { knowledge: Required<NonNullable<AiConfig['knowledge']>> };
+
+export const DEFAULT_DISMISS = ['Accept', 'Accept all', 'Accept cookies', 'Allow all', 'Got it'];
 
 /** Gives autocomplete in ai.config.ts. */
 export function defineAiConfig(config: AiConfig): AiConfig {
@@ -115,5 +138,13 @@ export function resolveConfig(config: Partial<AiConfig>, overrides: Partial<AiCo
     maxSteps: merged.maxSteps ?? 25,
     replyTimeout: merged.replyTimeout ?? 240,
     ollamaOptions: merged.ollamaOptions ?? {},
+    fallbackModel: merged.fallbackModel ?? null,
+    dismissButtons: merged.dismissButtons ?? DEFAULT_DISMISS,
+    knowledge: {
+      folder: merged.knowledge?.folder ?? 'knowledge',
+      search: merged.knowledge?.search ?? 'keywords',
+      embeddingModel: merged.knowledge?.embeddingModel ?? 'nomic-embed-text',
+      topK: merged.knowledge?.topK ?? 3,
+    },
   };
 }

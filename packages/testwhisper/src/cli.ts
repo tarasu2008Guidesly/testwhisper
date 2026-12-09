@@ -7,7 +7,22 @@ const HELP = `testwhisper <command>
   guard               Check that no secrets (.env, .auth, keys) can end up in git
   guard --fix         ...and take them out of git. Local files are kept
   guard --install     Run the guard before every commit
+  review              Accept or reject the steps the AI fixed (heals)
+  review --accept-all Accept every new fix
+  help                Show the "How do I…" guide (HELP.md)
 `;
+
+function showHelp(dir: string): number {
+  const fs = require('node:fs') as typeof import('node:fs');
+  const file = require('node:path').join(dir, 'HELP.md');
+  console.log(HELP);
+  if (fs.existsSync(file)) {
+    // Only the questions, so it fits on the screen. The answers are in the file.
+    const questions = fs.readFileSync(file, 'utf8').split('\n').filter((line: string) => line.startsWith('## ') || line.startsWith('### '));
+    console.log('How do I… (answers in HELP.md)\n' + questions.map((q: string) => '  ' + q.replace(/^#+\s*/, '')).join('\n'));
+  }
+  return 0;
+}
 
 async function main(): Promise<number> {
   const [command, ...flags] = process.argv.slice(2);
@@ -16,6 +31,11 @@ async function main(): Promise<number> {
   switch (command) {
     case 'doctor':
       return (await import('./doctor.js')).runDoctor(dir);
+    case 'review':
+      return (await import('./review.js')).runReview(dir, flags);
+    case 'help':
+    case '--help':
+      return showHelp(dir);
     case 'guard':
       if (flags.includes('--install')) {
         // Runs during "npm install", so it must never stop an install
@@ -26,7 +46,7 @@ async function main(): Promise<number> {
       return runGuard(dir, { fix: flags.includes('--fix') });
     default:
       console.log(HELP);
-      return command && command !== 'help' && command !== '--help' ? 1 : 0;
+      return command ? 1 : 0;
   }
 }
 

@@ -1,0 +1,158 @@
+# HELP — How do I…?
+
+Short answers for everyday work. Run `npm run help` to see this list in the terminal.
+Each folder also has its own `README.md`.
+
+---
+
+## Start
+
+### How do I check that everything is ready?
+Run `npm run doctor`. It checks Node.js, Playwright, the AI model, the notes and secrets, and says how to fix each problem.
+
+### How do I run the tests?
+| Command | What it runs |
+|---|---|
+| `npm run test:cases` | Your plain-English test cases in `tests/cases/` |
+| `npm run test:generated` | The Playwright code written from passed test cases. No AI |
+| `npm run test:ui` | Normal Playwright tests in `tests/ui/`. No AI |
+| `npm run test:ai` | Everything in `tests/ai/`, test cases included |
+| `npm run report` | Opens the last report in the browser |
+
+### How do I run only some tests?
+- One file: `npx playwright test --project=ai -g "login.md"`
+- One test case: `npx playwright test --project=ai -g "Book a city tour"`
+- By tag: `npx playwright test --project=ai --grep @smoke`
+
+---
+
+## Test cases (no code)
+
+### How do I write a test case?
+Make a `.md` file in `tests/cases/`. A heading starts a test case, and each line is a step:
+
+```
+# Log in
+1. Open /login
+2. Type "demo" in Username
+3. Type the secret TEST_PASSWORD in Password
+4. Click "Sign in"
+Expected: "Welcome, demo" appears
+```
+
+### How do I write a good step?
+- One action per line: `Click Save`, `Type "Sam" in Name`, `Choose "Boat trip" in Trip`, `Tick "I agree"`.
+- Use the words on the screen, in quotes when they have spaces.
+- Checks: `Check that "Order placed" appears` is exact and needs no AI. Without quotes (`Check that the cart is empty`) the AI looks.
+- Pages: `Open /login` or `Open the home page` goes there directly.
+
+### How do I use test cases from Jira, TestRail, Zephyr, Xray or Excel?
+Export them as **CSV, Excel (.xlsx) or JSON** and put the file in `tests/cases/`. The columns are found by name (Title/Summary, Steps/Action, Expected Result, ID/Key, Labels).
+See `tests/cases/_examples/` for one sample of each format.
+
+### How do I use Cucumber / Gherkin (.feature) files?
+Put them in `tests/cases/`. Background, tags, Scenario Outline and Examples work. Given/When/Then are read as plain steps.
+
+### How do I type a password?
+Add it to `.env` (for example `TEST_PASSWORD=...`) and to `secrets` in `ai.config`. Then write: `Type the secret TEST_PASSWORD in Password`. The AI never sees the value.
+
+### How do I test a different website in one file?
+Put settings at the top of the file:
+```
+---
+baseURL: https://staging.example.com
+allowFormSubmit: true
+---
+```
+
+### How do I stop a file from running?
+Start its name with `_`, for example `_draft-checkout.md`.
+
+---
+
+## When a test fails
+
+### How do I know if it is a bug or a test problem?
+Read the first line of the error, and `test-results/testwhisper-review.md`:
+
+| Label | Meaning | What to do |
+|---|---|---|
+| 🐞 Possible bug | A check failed, or the page showed an error | Check the application, raise a bug |
+| 🔧 Test needs an update | The page changed and the AI could not find the way | Change the step in the test case |
+| 🛡️ Blocked by a guardrail | The step needs something not allowed | Allow it in `ai.config` or the file settings, if safe |
+| 🤖 AI problem | The AI service did not answer | Run `npm run doctor` |
+
+The same cause is listed once, even if 50 tests failed because of it.
+
+### A button was renamed. Do I need to fix every test?
+No. The AI finds the new button once, and the fix is saved in `.testwhisper/heals.json`. Other tests use it without AI.
+Check the fixes with `npm run review`: **accept** if it is the same button, **reject** if the AI picked the wrong one.
+
+### How do I see what the AI did?
+Run `npm run report`, open the test, and look at the steps and the **AI steps** attachment. The Playwright code it wrote is in `generated/`.
+
+### The AI is slow or makes mistakes. What can I do?
+- Write smaller steps: one action per line.
+- Add a note in `knowledge/` (see below).
+- Use a bigger model in `ai.config`, or add a `fallbackModel` for hard steps.
+- Run the test once more: steps that worked are repeated without AI.
+
+---
+
+## Settings (ai.config)
+
+### How do I change the website or the AI model?
+Open `ai.config.ts` (or `.js`): `baseURL` is the website, `provider` and `model` are the AI. Run `npm run doctor` after a change.
+
+### How do I let the AI send forms or place orders?
+Set `allowFormSubmit: true` or `allowOrders: true` in `ai.config`. Use them only on a test site. Payments and account deletion are always blocked.
+
+### How do I add a stronger model for hard steps?
+In `ai.config`:
+```
+fallbackModel: { model: 'qwen3:8b' },
+```
+When the first model gives up, the stronger one continues the same work.
+
+### How do I close cookie banners and popups by themselves?
+They are closed when a button named "Accept", "Accept all", "Allow all" or "Got it" appears. Add your own names in `ai.config`:
+```
+dismissButtons: ['Accept', 'Got it', 'No thanks'],
+```
+
+---
+
+## Notes for the AI (knowledge)
+
+### How do I teach the AI about my application?
+Write notes in `knowledge/`, in `.md` or `.txt` files, with an empty line between notes. Example: "The Save button is called Update on the Settings page." See `knowledge/README.md`.
+
+### How do I find notes by meaning, not only by words?
+Set `knowledge: { search: 'ollama' }` in `ai.config`, then run `ollama pull nomic-embed-text`.
+
+---
+
+## Code (optional)
+
+### How do I write a normal Playwright test?
+Put it in `tests/ui/`, and use the page objects in `pages/`. See `tests/ui/README.md`.
+
+### How do I mix code and AI in one test?
+In `tests/ai/`, use the `ai` fixture: `await ai('Type "Sam" in Name and click Save')`, then check with `expect`. See `tests/ai/README.md`.
+
+### How do I keep a generated test and change it?
+Move the file from `generated/` to `tests/ui/`, then change it like any Playwright test.
+
+---
+
+## Team and safety
+
+### What do I commit to git?
+Commit everything except `.env`, `.auth/`, `test-results/` and `playwright-report/` (they are in `.gitignore`).
+**Do** commit `tests/cases/`, `knowledge/`, `generated/` and `.testwhisper/`, so the team shares results.
+
+### How do I keep secrets out of git?
+Run `npm run guard`. It runs before every commit by itself.
+
+### A new person joins. What do they do?
+`npm install`, copy `.env.example` to `.env` and fill it in, then `npm run doctor`.

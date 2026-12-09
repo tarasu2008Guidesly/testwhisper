@@ -11,7 +11,11 @@ export function packageJson(name, stackId, engine) {
       scripts: {
         'test:ui': stack.ui,
         'test:ai': stack.ai,
+        'test:cases': stack.cases,
+        'test:generated': stack.generated,
         report: stack.report,
+        review: 'testwhisper review',
+        help: 'testwhisper help',
         doctor: 'testwhisper doctor',
         guard: 'testwhisper guard',
         // Checks for secrets before every commit. Runs on every "npm install", so the whole team gets it.
@@ -48,6 +52,16 @@ export default defineAiConfig({
 
   // Passwords the AI may type but never sees. The values are in .env.
   secrets: ['TEST_PASSWORD'],
+
+  // A stronger model that takes over when the first one gives up. Remove the // to use it.
+  // fallbackModel: { model: 'qwen3:8b' },
+
+  // Popups and cookie banners closed by themselves, by their button text
+  dismissButtons: ['Accept', 'Accept all', 'Accept cookies', 'Allow all', 'Got it'],
+
+  // Notes about your application for the AI, in the knowledge/ folder.
+  // search: 'keywords' needs nothing extra. 'ollama' finds notes by meaning (ollama pull nomic-embed-text).
+  knowledge: { folder: 'knowledge', search: 'keywords' },
 });
 `;
   return { name: `ai.config.${format}`, text };
@@ -70,6 +84,9 @@ export const gitignore = `# Secrets and saved logins: never commit these
 # Installed packages
 node_modules/
 
+# Cache of the notes search. Made again when needed
+.testwhisper/knowledge-index.json
+
 # Results
 test-results/
 playwright-report/
@@ -90,9 +107,13 @@ UI tests with ${stack.title} and AI. Made with testwhisper.
 
 | Command | What it does |
 |---|---|
+| \`npm run test:cases\` | Your plain-English test cases in \`tests/cases/\` (${provider}) |
+| \`npm run test:generated\` | Playwright code written from passed test cases. No AI |
 | \`npm run test:ui\` | Normal tests, without AI |
-| \`npm run test:ai\` | AI tests (${provider}) |
+| \`npm run test:ai\` | All AI tests, test cases included |
 | \`npm run report\` | Open the last report |
+| \`npm run review\` | Accept or reject the steps the AI fixed |
+| \`npm run help\` | "How do I…" answers. All of them are in \`HELP.md\` |
 | \`npm run doctor\` | Check that everything is ready, and how to fix it |
 | \`npm run guard\` | Check that no secrets can end up in git |
 
@@ -102,15 +123,22 @@ UI tests with ${stack.title} and AI. Made with testwhisper.
 |---|---|
 | \`${config}\` | The website, the AI model and what the AI may do |
 | \`.env\` | Keys and passwords. Never in git |
+| \`HELP.md\` | **How do I…?** Start here when you are not sure |
+| \`tests/cases/\` | **Your test cases in plain English**: .md, .txt, .feature, .csv, .tsv, .xlsx, .json |
+| \`knowledge/\` | Notes about your application that help the AI |
+| \`generated/\` | Playwright code written from passed test cases |
 | \`pages/\` | One file per page of your website |
-| \`tests/ui/\`, \`tests/ai/\` | Normal tests and AI tests |
+| \`tests/ui/\`, \`tests/ai/\` | Normal tests and AI tests in code |
 | \`practice/\` | A form on your own computer, to try the AI |
-| \`.testwhisper/\` | Saved AI steps. Commit them: later runs need no AI |
+| \`.testwhisper/\` | Saved AI steps and fixes. Commit them: later runs need no AI |
+
+Every folder has a \`README.md\` that says what to put in it.
 | \`.github/workflows/tests.yml\` | GitHub Actions, if you chose it |
 
 ## Good to know
 
 - Write what a user would do, with the names on the screen: \`Type "Sam" in Full Name. Click Save.\`
+- A failed test says if it looks like a **bug** or a **test that needs an update**. The list is in \`test-results/testwhisper-review.md\`.
 - Let the AI do the steps, and let normal code check the result.
 - The AI only uses the website in \`${config}\`. It cannot pay, delete an account, or see your passwords.
 - Forms are sent only with \`allowFormSubmit\`, and orders only with \`allowOrders\`. Use those on a test site.

@@ -14,7 +14,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Official pages that users need, and reserved example names
 const ALLOWED_HOSTS = [
   'github.com',
-  'localhost', '127.0.0.1', 'example.com', 'staging.example.com',
+  'localhost', '127.0.0.1', 'example.com', 'staging.example.com', 'playwright.dev',
   'api.groq.com', 'console.groq.com', 'api.openai.com', 'platform.openai.com', 'generativelanguage.googleapis.com', 'aistudio.google.com',
   'api.anthropic.com', 'console.anthropic.com', 'openrouter.ai', 'ollama.com', 'nodejs.org',
 ];

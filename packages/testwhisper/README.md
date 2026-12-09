@@ -16,6 +16,32 @@ test('search', async ({ page, ai, healClick }) => {
 });
 ```
 
+## Test case files (no code)
+
+```ts
+// tests/ai/cases.spec.ts
+import path from 'node:path';
+import { test, caseFiles } from 'testwhisper';
+
+for (const file of caseFiles(path.join(__dirname, '../cases'))) {
+  test.describe(file.name, () => {
+    for (const testCase of file.tests) test(testCase.title, testCase.details, testCase.run);
+  });
+}
+```
+
+Formats: `.md`, `.txt`, `.feature`, `.csv`, `.tsv`, `.xlsx`, `.json`. Files and folders starting with `_` are skipped.
+
+- `Open /login` and `Check that "Welcome" appears` run without AI. Every other line is one AI instruction, saved and repeated without AI next time.
+- A passed test is written as Playwright code to `generated/`.
+- Settings for one file, at the top of `.md` and `.txt`: `baseURL`, `allowFormSubmit`, `allowOrders`, `tags`.
+
+Add the reporter to group failures and list fixes in `test-results/testwhisper-review.md`:
+
+```ts
+reporter: [['list'], ['testwhisper/reporter']],
+```
+
 ## Settings: `ai.config.ts`, `.js` or `.json`
 
 | Setting | Default | What it does |
@@ -35,6 +61,9 @@ test('search', async ({ page, ai, healClick }) => {
 | `maxSteps` | `25` | AI replies for one instruction |
 | `replyTimeout` | `240` | Seconds to wait for one reply |
 | `ollamaOptions` | `{}` | For example `{ "num_gpu": 0 }` to use only the CPU |
+| `fallbackModel` | | A stronger model that continues when the first one gives up: `{ model: 'qwen3:8b' }`, or with `provider` and `apiURL` |
+| `dismissButtons` | `Accept`, `Accept all`, `Accept cookies`, `Allow all`, `Got it` | Popup buttons clicked by themselves |
+| `knowledge` | `{ folder: 'knowledge', search: 'keywords', topK: 3 }` | Notes for the AI. `search: 'ollama'` finds them by meaning with `embeddingModel` (`nomic-embed-text`) |
 
 Change settings for one file: `test.use({ aiOptions: { allowFormSubmit: true } })`
 
@@ -54,4 +83,9 @@ tools: {
 
 ## Commands
 
-`npx testwhisper doctor` checks that everything is ready. `npx testwhisper guard` checks that no secrets can end up in git, and `guard --fix` takes them out.
+| Command | What it does |
+|---|---|
+| `npx testwhisper doctor` | Checks that everything is ready, and how to fix it |
+| `npx testwhisper review` | Accept or reject the steps the AI fixed (`--accept-all` for CI) |
+| `npx testwhisper guard` | Checks that no secrets can end up in git; `guard --fix` takes them out |
+| `npx testwhisper help` | The commands, and the questions in your `HELP.md` |

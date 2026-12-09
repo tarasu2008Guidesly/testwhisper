@@ -13,7 +13,10 @@ export function describeElements(elements: Element[]): ElementInfo[] {
       clean(element.getAttribute('aria-label')) ||
       clean(element instanceof HTMLInputElement ? element.value : '') ||
       clean(element.getAttribute('title')) ||
-      clean(element.querySelector('img[alt]')?.getAttribute('alt'));
+      clean(element.querySelector('img[alt]')?.getAttribute('alt')) ||
+      clean(element.querySelector('svg title')?.textContent) ||
+      // Icon buttons often have only a test id
+      clean(element.getAttribute('data-testid') ?? element.getAttribute('data-test') ?? element.getAttribute('data-qa'));
     const button = element.closest('button, input') ?? element.querySelector('button, input');
     const sendsForm =
       (button instanceof HTMLButtonElement || button instanceof HTMLInputElement) &&
@@ -49,4 +52,37 @@ export function describeFields(elements: Element[]) {
       ...(['checkbox', 'radio'].includes(field.type) && { checked: (field as HTMLInputElement).checked }),
     };
   });
+}
+
+/** Everything that can find this element again, saved with each step: the backup locators. */
+export type Target = { role?: string; name?: string; label?: string; placeholder?: string; testId?: string; id?: string; text?: string };
+
+export function describeTarget(elements: Element[]): Target {
+  const element = elements[0] as HTMLElement;
+  const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, 100) || undefined;
+  const tag = element.tagName.toLowerCase();
+  const type = (element.getAttribute('type') ?? '').toLowerCase();
+  const role =
+    element.getAttribute('role') ??
+    (tag === 'a' && element.hasAttribute('href') ? 'link'
+      : tag === 'button' || ['submit', 'button', 'reset'].includes(type) ? 'button'
+      : type === 'checkbox' ? 'checkbox'
+      : type === 'radio' ? 'radio'
+      : tag === 'select' ? 'combobox'
+      : tag === 'textarea' || (tag === 'input' && !['hidden', 'file'].includes(type)) ? 'textbox'
+      : undefined);
+  const field = element as HTMLInputElement;
+  // The label without the text of the field inside it (a dropdown would add all its options)
+  const labelCopy = field.labels?.[0]?.cloneNode(true) as HTMLElement | undefined;
+  labelCopy?.querySelectorAll('select, textarea, input').forEach((child) => child.remove());
+  const label = clean(labelCopy?.textContent) ?? clean(element.getAttribute('aria-label'));
+  return {
+    role,
+    name: ['textbox', 'combobox', 'checkbox', 'radio'].includes(role ?? '') ? label : clean(element.innerText) ?? clean(element.getAttribute('aria-label')) ?? clean(field.value),
+    label,
+    placeholder: clean(element.getAttribute('placeholder')),
+    testId: clean(element.getAttribute('data-testid') ?? element.getAttribute('data-test') ?? element.getAttribute('data-qa')),
+    id: element.id && !/\d{3,}|[:_-][a-z0-9]{6,}$/i.test(element.id) ? element.id : undefined,
+    text: ['input', 'select', 'textarea'].includes(tag) ? undefined : clean(element.innerText),
+  };
 }

@@ -32,6 +32,18 @@ for (const stack of Object.keys(STACKS)) {
     assert.match(read('.env'), /^GROQ_API_KEY=$/m);
     assert.match(read('.github/workflows/tests.yml'), /secrets\.GROQ_API_KEY/);
     assert.ok(fs.existsSync(path.join(dir, 'practice/form.html')));
+    // The test case folder, every format sample, the notes and the help
+    for (const file of ['tests/cases/practice.md', 'tests/cases/my-first.md', 'tests/cases/README.md', 'knowledge/README.md', 'generated/README.md', 'HELP.md', 'pages/README.md', 'tests/ai/README.md', 'tests/ui/README.md', '.testwhisper/README.md']) {
+      assert.ok(fs.existsSync(path.join(dir, file)), file);
+    }
+    for (const ext of ['md', 'txt', 'feature', 'csv', 'xlsx', 'json']) {
+      assert.ok(fs.readdirSync(path.join(dir, 'tests/cases/_examples')).some((file) => file.endsWith(`.${ext}`)), ext);
+    }
+    assert.ok(fs.existsSync(path.join(dir, `tests/ai/cases.spec.${STACKS[stack].config}`)));
+    const scripts = JSON.parse(read('package.json')).scripts;
+    for (const name of ['test:cases', 'test:generated', 'review', 'help']) assert.ok(scripts[name], name);
+    assert.match(read(`playwright.config.${STACKS[stack].config}`), /testwhisper\/reporter/);
+    assert.match(read(`ai.config.${STACKS[stack].config}`), /knowledge:/);
   });
 }
 

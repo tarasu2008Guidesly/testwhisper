@@ -188,6 +188,7 @@ function writeProject(dir, answers) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
   };
+  copyTemplate('shared', dir);
   copyTemplate(id, dir);
   copyTemplate('practice', path.join(dir, 'practice'));
   const name = path.basename(dir).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+/, '') || 'ui-tests';
@@ -258,7 +259,8 @@ function nextSteps(dir, id, ready) {
   const steps = [`cd ${/\s/.test(folder) ? `"${folder}"` : folder}`, ...(flags.install ? [] : ['npm install', ...stack.install])];
   console.log(`\n${ready ? '🚀 Ready!' : flags.install ? 'Almost ready. Fix the points above first.' : 'Next:'} Try the practice test:\n`);
   for (const step of [...steps, stack.practice]) console.log(`  ${step}`);
-  console.log(`\nThen open the "my first" test and write your own. All commands are in README.md.`);
+  console.log(`\nThen write your own test cases in plain English in tests/cases/ and run: npm run test:cases`);
+  console.log(`Not sure how? Open HELP.md or run: npm run help`);
   if (VOTE_URL) console.log(`\nNeed ${COMING_SOON.join(', ')}? Tell us which one: ${VOTE_URL}`);
 }
 

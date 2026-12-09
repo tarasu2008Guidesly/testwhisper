@@ -5,7 +5,7 @@
 .auth/
 .release-private.txt
 
-node_modules/
+node_modules
 dist/
 test-results/
 *.tgz

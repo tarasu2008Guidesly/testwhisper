@@ -28,6 +28,7 @@ export async function runDoctor(dir: string): Promise<number> {
   }
 
   if (config) await checkModel(config, ok, bad);
+  if (config) await checkKnowledge(dir, config, ok, bad);
 
   const secrets = checkSecrets(dir);
   if (secrets.secretFiles.length || secrets.keys.length) bad('Secrets could end up in git', 'Run: npx testwhisper guard --fix');
@@ -81,5 +82,21 @@ async function checkModel(config: ResolvedConfig, ok: Report, bad: Problem) {
     else bad('The AI answered, but did not use the tool', 'Use a stronger model in ai.config, for example llama3.2:3b (or qwen3:8b if the computer has 8 GB of free memory)');
   } catch (error) {
     bad('The AI did not work', (error as Error).message);
+  }
+}
+
+async function checkKnowledge(dir: string, config: ResolvedConfig, ok: Report, bad: Problem) {
+  const folder = require('node:path').resolve(dir, config.knowledge.folder);
+  if (!fs.existsSync(folder)) return ok(`No ${config.knowledge.folder}/ folder: the AI works without notes`);
+  const notes = fs.readdirSync(folder, { recursive: true }).filter((f) => /\.(md|txt)$/i.test(String(f)) && !/readme/i.test(String(f))).length;
+  if (config.knowledge.search !== 'ollama') return ok(`Notes for the AI: ${notes} file(s) in ${config.knowledge.folder}/, found by keywords`);
+  try {
+    const tags = await (await fetch(`${ollamaUrl()}/api/tags`, { signal: AbortSignal.timeout(5000) })).json();
+    const name = config.knowledge.embeddingModel;
+    const wanted = name.includes(':') ? name : `${name}:latest`;
+    if ((tags.models ?? []).some((m: { name: string }) => m.name === wanted)) ok(`Notes for the AI: ${notes} file(s), found by meaning with ${name}`);
+    else bad(`The embedding model ${name} is not downloaded`, `Run: ollama pull ${name}  (or set knowledge.search to 'keywords' in ai.config)`);
+  } catch {
+    bad('Notes search by meaning needs Ollama, and it is not running', "Open Ollama, or set knowledge: { search: 'keywords' } in ai.config");
   }
 }

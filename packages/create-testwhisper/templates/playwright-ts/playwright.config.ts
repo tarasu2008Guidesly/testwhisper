@@ -6,7 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // testwhisper/reporter: groups failures (bug or test change) and lists AI fixes in test-results/testwhisper-review.md
+  reporter: [['list'], ['html', { open: 'never' }], ['testwhisper/reporter']],
   use: {
     baseURL: ai.baseURL,
     actionTimeout: 15_000,
@@ -17,7 +18,9 @@ export default defineConfig({
   projects: [
     // Normal tests: fast, run in parallel
     { name: 'ui', testDir: './tests/ui' },
-    // AI tests: one at a time, with more time for the AI to answer
+    // AI tests and the test cases in tests/cases: one at a time, with more time for the AI to answer
     { name: 'ai', testDir: './tests/ai', workers: 1, timeout: 10 * 60_000 },
+    // Playwright code written from passed test cases: no AI, so it runs in parallel
+    { name: 'generated', testDir: './generated' },
   ],
 });

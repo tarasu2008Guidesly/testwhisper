@@ -13,6 +13,25 @@ const PRACTICE_STEPS = [
 ];
 const READ_STEPS = [['readPageText', {}], ['finish', { passed: true, summary: 'The page shows content.' }]];
 
+const done = { passed: true, summary: 'Done.' };
+// One line of a test case file is one instruction: tests/cases/practice.md
+const LINES = [
+  [/^Type "(.+)" in Full Name$/, (name) => [['typeText', { field: 'Full Name', text: name }]]],
+  [/^Choose "(.+)" in Trip$/, (trip) => [['selectOption', { dropdown: 'Trip', option: trip }]]],
+  [/^Tick "(.+)"$/, (label) => [['setCheckbox', { label, checked: true }]]],
+  [/^Choose (Expert|Beginner)$/, (label) => [['setCheckbox', { label, checked: true }]]],
+  [/^Click Continue$/, () => [['clickElement', { label: 'Continue' }]]],
+];
+
+function stepsFor(instruction) {
+  const text = instruction.split('Instruction:\n').pop().trim();
+  for (const [pattern, steps] of LINES) {
+    const match = text.match(pattern);
+    if (match) return [...steps(match[1]), ['finish', done]];
+  }
+  return /Full Name/.test(text) ? PRACTICE_STEPS : READ_STEPS;
+}
+
 const server = http.createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
@@ -25,7 +44,7 @@ const server = http.createServer(async (req, res) => {
     const line = messages.at(-1).content.split('\n').find((text) => /^\d+\. Continue$/.test(text));
     return reply({ message: { content: line ? line.split('.')[0] : '0' } });
   }
-  const steps = /Full Name/.test(messages[1].content) ? PRACTICE_STEPS : READ_STEPS;
+  const steps = stepsFor(messages[1].content);
   const [name, args] = steps[Math.min(messages.filter((m) => m.role === 'assistant').length, steps.length - 1)];
   reply({ message: { content: '', tool_calls: [{ function: { name, arguments: args } }] } });
 });

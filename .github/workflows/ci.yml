@@ -26,7 +26,7 @@ jobs:
       - run: npm test
       - run: npm run check-release
 
-  # Creates a real project, installs it, and runs its practice test with a fake AI
+  # Creates a real project, installs it, and runs its practice tests with a fake AI
   templates:
     strategy:
       fail-fast: false
@@ -48,9 +48,12 @@ jobs:
           node-version: 24
       - run: npm install
       - run: npm run build
-      - name: Create the project and run its practice test
+      - name: Create the project and run its practice test, test cases and generated code
         run: |
           node scripts/mock-ollama.mjs 11999 &
           node packages/create-testwhisper/index.mjs ../project --yes --stack ${{ matrix.stack }}
           cd ../project
           npx playwright test tests/ai/practice
+          npx playwright test --project=ai tests/ai/cases --grep @practice
+          npx playwright test --project=generated
+          npx testwhisper review --accept-all

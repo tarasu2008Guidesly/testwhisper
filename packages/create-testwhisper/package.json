@@ -1,6 +1,6 @@
 {
   "name": "create-testwhisper",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "One command to set up Playwright tests with AI: npm init testwhisper@latest",
   "keywords": [
     "testing",

@@ -1,9 +1,12 @@
 import path from 'node:path';
-import { test as base, expect, type Locator } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { runInstruction, type AiResult } from './agent';
 import { defineAiConfig, loadConfig, loadEnvFile, type AiConfig } from './config';
 import { extract, type Extracted, type Shape } from './extract';
 import { healClickOn, observe } from './heal';
+import { notesFor } from './knowledge';
+import { closePopups } from './popups';
+import { loadAllCases, runCase } from './cases/runner';
 
 // Load .env first, so ai.config.ts and playwright.config.ts can use process.env
 loadEnvFile(process.cwd());
@@ -34,12 +37,15 @@ export const test = base.extend<TestWhisperFixtures & TestWhisperOptions>({
   ai: async ({ page, aiOptions }, use, testInfo) => {
     const dir = projectDir(testInfo.config.configFile);
     const config = loadConfig(dir, aiOptions);
+    const stateDir = path.join(dir, '.testwhisper');
+    await closePopups(page, config);
     const run = (instruction: string) =>
       base.step(`ai: ${instruction.trim().split('\n')[0]}`, async () => {
         const result = await runInstruction(instruction, {
           frame: page.mainFrame(),
           config,
-          savedStepsDir: path.join(dir, '.testwhisper'),
+          savedStepsDir: stateDir,
+          notes: await notesFor(instruction, dir, config, stateDir),
           onStep: (title, run) => base.step(title, run),
           saveScreenshot: (name, body) => testInfo.attach(name, { body, contentType: 'image/png' }),
         });
@@ -74,6 +80,57 @@ export const test = base.extend<TestWhisperFixtures & TestWhisperOptions>({
 
 const projectDir = (configFile?: string) => (configFile ? path.dirname(configFile) : process.cwd());
 
+export type CaseTest = {
+  title: string;
+  details: { tag: string[] };
+  run: (fixtures: { page: Page; aiOptions: Partial<AiConfig> }, testInfo: TestInfo) => Promise<void>;
+};
+
+/**
+ * Reads every test case file in a folder. Each file is a group, each test case a test, each line a step.
+ * The tests are defined in your .spec file, so Playwright shows that file:
+ *   for (const file of caseFiles(path.join(__dirname, '../cases')))
+ *     test.describe(file.name, () => { for (const c of file.tests) test(c.title, c.details, c.run); });
+ */
+export function caseFiles(folder: string): { name: string; tests: CaseTest[] }[] {
+  const casesDir = path.resolve(folder);
+  return loadAllCases(casesDir).map(({ file, cases, error }) => {
+    const name = path.relative(casesDir, file).replace(/\\/g, '/');
+    if (error) {
+      const run = async () => {
+        throw new Error(`${name}: ${error.message}\nSee HELP.md, "How do I write a test case?"`);
+      };
+      return { name, tests: [{ title: `can read ${name}`, details: { tag: [] }, run }] };
+    }
+    return {
+      name,
+      tests: cases.map((testCase) => ({
+        title: testCase.title,
+        details: {
+          tag: String(testCase.settings.tags ?? '')
+            .split(/[\s,]+/)
+            .filter(Boolean)
+            .map((tag) => (tag.startsWith('@') ? tag : `@${tag}`))
+            .filter((tag) => !testCase.title.includes(tag)),
+        },
+        run: async ({ page, aiOptions }: { page: Page; aiOptions: Partial<AiConfig> }, testInfo: TestInfo) => {
+          const dir = projectDir(testInfo.config.configFile);
+          await closePopups(page, loadConfig(dir, aiOptions));
+          await runCase(page, testInfo, testCase, {
+            projectDir: dir,
+            casesDir,
+            stateDir: path.join(dir, '.testwhisper'),
+            aiOptions,
+            step: (title, run) => base.step(title, run),
+          });
+        },
+      })),
+    };
+  });
+}
+
 export { expect, defineAiConfig };
 export type { AiConfig, AiResult };
 export type { CustomTool } from './tools';
+export { loadCases, findCaseFiles, type TestCase } from './cases/load';
+export type { Problem } from './cases/runner';

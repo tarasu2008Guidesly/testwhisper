@@ -4,6 +4,8 @@ const playwright = {
   practice: 'npx playwright test tests/ai/practice',
   ui: 'npx playwright test --project=ui',
   ai: 'npx playwright test --project=ai',
+  cases: 'npx playwright test --project=ai tests/ai/cases',
+  generated: 'npx playwright test --project=generated',
   report: 'npx playwright show-report',
 };
 

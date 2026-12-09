@@ -1,0 +1,6 @@
+Issue key,Summary,Step,Expected Result,Labels
+QA-1,Log out,Open /account,,smoke
+,,"Click ""Log out""","The text ""Signed out"" appears",
+QA-2,Change name,Open /account,,
+,,"Type ""Sam"" in Name",,
+,,Click Save,"""Saved"" appears",

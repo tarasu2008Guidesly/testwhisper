@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run check-release
+
+  # Creates a real project, installs it, and runs its practice test with a fake AI
+  templates:
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [playwright-ts, playwright-js]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: ${{ matrix.stack }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      OLLAMA_HOST: 127.0.0.1:11999
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm run build
+      - name: Create the project and run its practice test
+        run: |
+          node scripts/mock-ollama.mjs 11999 &
+          node packages/create-testwhisper/index.mjs ../project --yes --stack ${{ matrix.stack }}
+          cd ../project
+          npx playwright test tests/ai/practice

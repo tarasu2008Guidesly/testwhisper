@@ -1,0 +1,12 @@
+# Secrets and personal notes: never commit these
+.env
+.env.*
+!.env.example
+.auth/
+.release-private.txt
+
+node_modules/
+dist/
+test-results/
+*.tgz
+ui-tests/

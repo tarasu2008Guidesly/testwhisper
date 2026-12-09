@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Practice Form</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 2rem auto; }
+    label, button { display: block; margin: 0.8rem 0; }
+    #menu a { display: none; }
+    #menu:hover a { display: block; }
+    footer { margin-top: 1500px; }
+  </style>
+</head>
+<body>
+  <div id="menu"><button type="button">More</button><a href="#help">Help</a></div>
+  <h1>Practice Form</h1>
+  <form id="form">
+    <label>Full Name * <input name="fullname" required></label>
+    <input name="email" type="email" placeholder="Email address">
+    <label>Date <input name="date" type="date"></label>
+    <label>Trip
+      <select name="trip"><option>Choose a trip</option><option>City tour</option><option>Boat trip</option></select>
+    </label>
+    <label><input type="radio" name="level" value="beginner"> Beginner</label>
+    <label><input type="radio" name="level" value="expert"> Expert</label>
+    <label><input type="checkbox" name="guide"> I need a guide</label>
+    <label>Message <textarea name="message"></textarea></label>
+    <label>Password <input name="password" type="password"></label>
+    <label>Card number <input name="card" autocomplete="cc-number"></label>
+    <button>Continue</button>
+  </form>
+  <p id="result" role="status"></p>
+  <footer>End of page</footer>
+  <script>
+    document.getElementById('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      document.getElementById('result').textContent = `Thank you, ${data.get('fullname')}! Trip: ${data.get('trip')}`;
+    });
+  </script>
+</body>
+</html>

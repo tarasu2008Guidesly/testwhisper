@@ -1,0 +1,46 @@
+{
+  "name": "testwhisper",
+  "version": "0.1.1",
+  "description": "Write Playwright tests in plain English. Safe AI browser tools with a local Ollama model or the AI service you choose.",
+  "keywords": [
+    "testing",
+    "qa",
+    "ai",
+    "playwright",
+    "e2e",
+    "ollama",
+    "llm"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "testwhisper": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "practice",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "playwright test",
+    "prepublishOnly": "npm run build && node ../../scripts/check-release.mjs",
+    "typecheck": "tsc -p . --noEmit && tsc -p tests/tsconfig.json"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.51"
+  }
+}

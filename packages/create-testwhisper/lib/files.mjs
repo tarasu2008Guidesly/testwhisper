@@ -1,0 +1,177 @@
+// Builds the files that depend on the user's answers. Everything else is copied from templates/.
+import { PROVIDERS } from './providers.mjs';
+import { STACKS } from './stacks.mjs';
+
+export function packageJson(name, stackId, engine) {
+  const stack = STACKS[stackId];
+  return `${JSON.stringify(
+    {
+      name,
+      private: true,
+      scripts: {
+        'test:ui': stack.ui,
+        'test:ai': stack.ai,
+        report: stack.report,
+        doctor: 'testwhisper doctor',
+        guard: 'testwhisper guard',
+        // Checks for secrets before every commit. Runs on every "npm install", so the whole team gets it.
+        prepare: 'testwhisper guard --install',
+      },
+      devDependencies: Object.fromEntries(Object.entries({ ...stack.dependencies, 'testwhisper': engine }).sort()),
+      engines: { node: '>=22.18' },
+      testwhisper: { stack: stackId },
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+export function aiConfig(answers) {
+  const { baseURL, provider, model, apiURL, testSite, stack } = answers;
+  const format = STACKS[stack].config;
+  const text = `import { defineAiConfig } from 'testwhisper';
+
+export default defineAiConfig({
+  // The website under test. The AI can only use this site.
+  baseURL: ${quote(baseURL)},
+
+  // The AI model: ${Object.keys(PROVIDERS).join(', ')}
+  provider: ${quote(provider)},
+  model: ${quote(model)},${apiURL ? `\n  apiURL: ${quote(apiURL)},` : ''}
+
+  // Save the steps that worked in .testwhisper/ and repeat them without AI next time
+  saveSteps: true,
+
+  // Let the AI send forms (log in, search) and place orders. Turn on only for a test site.
+  allowFormSubmit: ${testSite},
+  allowOrders: false,
+
+  // Passwords the AI may type but never sees. The values are in .env.
+  secrets: ['TEST_PASSWORD'],
+});
+`;
+  return { name: `ai.config.${format}`, text };
+}
+
+const quote = (text) => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+
+export function envFile(provider, key = '') {
+  const { keyName, keyPage } = PROVIDERS[provider];
+  const ai = keyName ? `# Key of your AI service${keyPage ? `: ${keyPage}` : ' (leave empty if it needs none)'}\n${keyName}=${key}\n\n` : '';
+  return `${ai}# A password for your tests. In a test, write: Type the secret TEST_PASSWORD in Password\nTEST_PASSWORD=\n`;
+}
+
+export const gitignore = `# Secrets and saved logins: never commit these
+.env
+.env.*
+!.env.example
+.auth/
+
+# Installed packages
+node_modules/
+
+# Results
+test-results/
+playwright-report/
+
+# Editors and computers
+.idea/
+.DS_Store
+`;
+
+export function readme(name, stackId, provider) {
+  const stack = STACKS[stackId];
+  const config = `ai.config.${stack.config}`;
+  return `# ${name}
+
+UI tests with ${stack.title} and AI. Made with testwhisper.
+
+## Run
+
+| Command | What it does |
+|---|---|
+| \`npm run test:ui\` | Normal tests, without AI |
+| \`npm run test:ai\` | AI tests (${provider}) |
+| \`npm run report\` | Open the last report |
+| \`npm run doctor\` | Check that everything is ready, and how to fix it |
+| \`npm run guard\` | Check that no secrets can end up in git |
+
+## Where things are
+
+| Place | What it is for |
+|---|---|
+| \`${config}\` | The website, the AI model and what the AI may do |
+| \`.env\` | Keys and passwords. Never in git |
+| \`pages/\` | One file per page of your website |
+| \`tests/ui/\`, \`tests/ai/\` | Normal tests and AI tests |
+| \`practice/\` | A form on your own computer, to try the AI |
+| \`.testwhisper/\` | Saved AI steps. Commit them: later runs need no AI |
+| \`.github/workflows/tests.yml\` | GitHub Actions, if you chose it |
+
+## Good to know
+
+- Write what a user would do, with the names on the screen: \`Type "Sam" in Full Name. Click Save.\`
+- Let the AI do the steps, and let normal code check the result.
+- The AI only uses the website in \`${config}\`. It cannot pay, delete an account, or see your passwords.
+- Forms are sent only with \`allowFormSubmit\`, and orders only with \`allowOrders\`. Use those on a test site.
+- On someone else's computer: run \`npm install\`, copy \`.env.example\` to \`.env\`, then \`npm run doctor\`.
+`;
+}
+
+export function workflow(stackId, provider, model) {
+  const stack = STACKS[stackId];
+  const { keyName } = PROVIDERS[provider];
+  const setup = [
+    '- uses: actions/checkout@v5',
+    '- uses: actions/setup-node@v5\n        with:\n          node-version: 24\n          cache: npm',
+    '- run: npm ci',
+    '- run: npx playwright install --with-deps chromium',
+  ];
+  const steps = (list) => list.map((step) => `      ${step}`).join('\n\n');
+  const upload = (name) => `- uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${name}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore`;
+  const ollama = [
+    '- name: Keep the AI model between runs\n        uses: actions/cache@v4\n        with:\n          path: ~/.ollama/models\n          key: ollama-' + model.replace(/[^\w.-]/g, '-'),
+    `- name: Start Ollama\n        run: |\n          curl -fsSL https://ollama.com/install.sh | sh\n          sudo systemctl stop ollama || true\n          (ollama serve > /tmp/ollama.log 2>&1 &)\n          timeout 60 sh -c 'until ollama list > /dev/null 2>&1; do sleep 1; done'\n          ollama pull ${model}`,
+  ];
+  return `name: UI tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    # AI tests: every night at 02:00 UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs on every push and pull request. No AI, so a red result is a real problem.
+  ui:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+${steps([...setup, '- name: Check that no secrets are in git\n        run: npx testwhisper guard', `- run: ${stack.ui}`, upload('ui-results')])}
+
+  # Runs every night, or when you press "Run workflow". It never blocks a pull request.
+  ai:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Add these in GitHub: Settings > Secrets and variables > Actions
+${keyName ? `      ${keyName}: \${{ secrets.${keyName} }}\n` : ''}      TEST_PASSWORD: \${{ secrets.TEST_PASSWORD }}
+    steps:
+${steps([...setup, ...(provider === 'ollama' ? ollama : []), `- run: ${stack.ai}`, upload('ai-results')])}
+`;
+}

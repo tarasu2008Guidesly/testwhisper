@@ -1,0 +1,22 @@
+{
+  "name": "testwhisper-workspace",
+  "private": true,
+  "description": "Source of testwhisper (the AI engine) and create-testwhisper (the setup command)",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w testwhisper",
+    "test": "npm run build && npm run typecheck -w testwhisper && npm test -w testwhisper && node --test scripts/*.test.mjs",
+    "try": "npm run build && node packages/create-testwhisper/index.mjs",
+    "check-release": "node scripts/check-release.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

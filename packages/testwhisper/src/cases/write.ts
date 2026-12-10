@@ -24,11 +24,11 @@ export type Issue = {
   message: string;
 };
 
-type Block = { title: string; line: number; steps: { text: string; line: number }[] };
+export type Block = { title: string; line: number; steps: { text: string; line: number }[] };
 
-const HEADING = /^#{1,6}\s+(.*)$/;
+export const HEADING = /^#{1,6}\s+(.*)$/;
 const SECTION = /^#{2,6}\s+(steps?|expected( results?)?|preconditions?|notes?)\s*:?$/i;
-const NUMBERING = /^([-*•]|\d+[.)])\s*/;
+export const NUMBERING = /^([-*•]|\d+[.)])\s*/;
 // Words that say nothing exact about the result: "works fine", "as expected", "successfully"
 const VAGUE = /\b(works?|working|fine|ok(ay)?|as expected|properly|correctly|correct|successful(ly)?|without (any )?(issues?|errors?|problems?)|no issues?)\b/i;
 const SECRET_FIELD = /\b(password|passcode|pin|otp|secret|token|api key|cvv|card number)\b/i;
@@ -37,7 +37,7 @@ const NEGATIVE = /@negative|\b(invalid|wrong|empty|missing|error|not allowed|blo
 const BOUNDARY = /@boundary|\b(max(imum)?|min(imum)?|limit|boundary|longest|shortest|zero|\d+ characters?)\b/i;
 
 /** Test cases with the line number of each step, for messages that point to a line. */
-function blocks(text: string): Block[] {
+export function blocks(text: string): Block[] {
   const result: Block[] = [];
   let current: Block | undefined;
   let inComment = false;
@@ -129,7 +129,7 @@ export function lintCases(text: string): Issue[] {
 
 export type WriteContext = { config: ResolvedConfig; projectDir: string };
 
-const FORMAT = (config: ResolvedConfig) => `Write test cases in this Markdown format, and nothing else:
+export const FORMAT = (config: ResolvedConfig) => `Write test cases in this Markdown format, and nothing else:
 
 # <short title of what is tested> <optional tags: @negative @boundary @smoke>
 1. Open <path, for example /login>

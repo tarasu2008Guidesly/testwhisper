@@ -50,6 +50,7 @@ Expected: "Welcome, demo" appears
 ### Can the AI write the test cases for me?
 Yes, and you review them:
 - From acceptance criteria: save them in a file (`ticket.txt`), then `npx testwhisper cases new login --from ticket.txt`. Or `--ac "Users can reset their password by email"`.
+- For one test case: write only its title, then `npx testwhisper cases steps tests/cases/login.md --line 12 --write` (12 = the title's line). With GhostCoder: press Enter after the title, then Tab.
 - Write only the titles of the cases you want, then `npx testwhisper cases complete tests/cases/login.md`. The AI writes their steps and adds the cases you missed (wrong input, empty fields, limits). New ones start with a "Suggested by testwhisper" line. Add `--dry-run` to only look.
 - A bigger model writes better cases. See "How do I add a stronger model for hard steps?"
 
@@ -57,7 +58,13 @@ Yes, and you review them:
 `npm run lint:cases`. No AI, so it is instant. It finds cases with no steps or no check, vague results such as "works fine", values that are not given ("Type a name"), passwords in the file, and missing negative or boundary cases.
 
 ### Is there autocomplete while I type?
-In VS Code, yes. In a `.md` file in `tests/cases/`, type `tc` and press Tab for a whole test case, then Tab again to jump to the next part. Short ones for steps: `open`, `click`, `type`, `secret`, `choose`, `tick`, `press`, `check`, `exp`. They are in `.vscode/testcases.code-snippets`: add your own there.
+In VS Code, yes, in three ways:
+- **Shortcuts:** in a `.md` file in `tests/cases/`, type `tc` and press Tab for a whole test case, then Tab again to jump to the next part. Short ones for steps: `open`, `click`, `type`, `secret`, `choose`, `tick`, `press`, `check`, `exp`. They are in `.vscode/testcases.code-snippets`: add your own there.
+- **Grey text (with the GhostCoder extension):** VS Code offers to install it when you open this project. It finishes the line you are typing (`# Load the home page` → `and check the logo is visible`), gives `Click "Sign in"` with the real button names, and writes all the steps of a test case that has only a title. Press **Tab** to accept, **Esc** to ignore. Buttons above each test case: ✨ Write steps, ➕ Negative & boundary cases, ▶ Run.
+- **Tasks, without GhostCoder:** Ctrl+Shift+P → **Tasks: Run Task** → "testwhisper: write the steps of this test case" (with the cursor on a title), "add negative and boundary test cases", "run the test cases of this file".
+
+### How do suggestions know my real button and field names?
+From the test cases you already wrote, and from every step that passed. To teach them a page before you write its test cases: `npx testwhisper cases page /login /signup`. It opens the pages once and saves their names in `.testwhisper/pages.json`. Commit it, so the whole team gets the same suggestions.
 
 ### How do I use test cases from Jira, TestRail, Zephyr, Xray or Excel?
 Export them as **CSV, Excel (.xlsx) or JSON** and put the file in `tests/cases/`. The columns are found by name (Title/Summary, Steps/Action, Expected Result, ID/Key, Labels).

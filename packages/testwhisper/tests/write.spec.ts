@@ -165,7 +165,7 @@ test.describe('the cases command', () => {
         child.stdout!.on('data', (chunk) => (out += chunk));
         child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`exit ${code}`))));
       });
-      expect(JSON.parse(stdout)).toEqual({ line: 3, text: '2. Click "Sign in"' });
+      expect(JSON.parse(stdout)).toEqual({ line: 3, text: '2. Click "Sign in"', source: 'ai' });
       expect(ai.requests[0].messages[1].content).toContain('1. Open /login');
     } finally {
       await ai.stop();

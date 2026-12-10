@@ -1,0 +1,41 @@
+{
+  // testwhisper commands for test case files. Run one: Ctrl+Shift+P > "Tasks: Run Task" > pick it.
+  // With the GhostCoder extension the same help comes as grey text and buttons above each test case.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "testwhisper: write the steps of this test case",
+      "detail": "Put the cursor on a test case title that has no steps yet",
+      "type": "shell",
+      "command": "npx testwhisper cases steps \"${file}\" --line ${lineNumber} --write",
+      "problemMatcher": []
+    },
+    {
+      "label": "testwhisper: add negative and boundary test cases",
+      "detail": "Adds the missing test cases to this file, marked for your review",
+      "type": "shell",
+      "command": "npx testwhisper cases complete \"${file}\"",
+      "problemMatcher": []
+    },
+    {
+      "label": "testwhisper: check the test cases (no AI)",
+      "type": "shell",
+      "command": "npx testwhisper cases lint",
+      "problemMatcher": []
+    },
+    {
+      "label": "testwhisper: run the test cases of this file",
+      "type": "shell",
+      "command": "npx playwright test --project=ai tests/ai/cases -g \"${fileBasename}\"",
+      "problemMatcher": []
+    },
+    {
+      "label": "testwhisper: learn the names on a page",
+      "detail": "Opens the page once, so suggestions use its real button and field names",
+      "type": "shell",
+      "command": "npx testwhisper cases page ${input:page}",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [{ "id": "page", "type": "promptString", "description": "The page to learn, for example /login", "default": "/" }]
+}

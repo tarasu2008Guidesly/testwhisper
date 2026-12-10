@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../config';
+import { capturePages, finishLine, quickSuggest, readVocabulary, writeSteps } from './assist';
 import { completeCases, lintCases, suggestNext, writableCaseFiles, writeCases, type Issue, type WriteContext } from './write';
 
 export const CASES_HELP = `testwhisper cases <command>
@@ -12,8 +13,12 @@ export const CASES_HELP = `testwhisper cases <command>
   new <name> --ac "<text>"        ...or from text. --count 8 asks for about 8 test cases
   complete <file>                 Write the steps of test cases that have only a title, and add missing cases
   complete <file> --from <file>   ...using the acceptance criteria too. --dry-run shows the result only
-  next <file> --line <n>          The next line at line n, for editors (autocomplete). --json for tools
+  next <file> --line <n>          The line at line n, finished or suggested, for editors (autocomplete). --json for tools
   next --stdin --line <n>         ...with the text sent on stdin (unsaved changes in an editor)
+  next ... --quick                Only the instant suggestion, with no AI (real names of buttons, fields, pages)
+  steps <file> --line <n>         Write all the steps of the test case at line n, which has only a title
+  steps ... --write               ...and put them in the file. --stdin and --json for editors
+  page <address> [<address>…]     Open pages once and learn their buttons, fields and links, for suggestions
 `;
 
 const ICON: Record<Issue['level'], string> = { error: '❌', warning: '⚠️ ', tip: '💡' };
@@ -56,6 +61,8 @@ export async function runCases(dir: string, args: string[]): Promise<number> {
       'dry-run': { type: 'boolean' },
       json: { type: 'boolean' },
       stdin: { type: 'boolean' },
+      quick: { type: 'boolean' },
+      write: { type: 'boolean' },
     },
   });
 
@@ -122,8 +129,53 @@ export async function runCases(dir: string, args: string[]): Promise<number> {
       if ((!name && !values.stdin) || !line) throw new Error('npx testwhisper cases next <file> --line <number>   (or --stdin to read the text, for unsaved editors)');
       // Editors send the text as it is on the screen, which may not be saved yet
       const text = values.stdin ? fs.readFileSync(0, 'utf8') : fs.readFileSync(path.resolve(dir, name), 'utf8');
-      const suggestion = await suggestNext(context(dir), text, line);
-      console.log(values.json ? JSON.stringify({ line, text: suggestion }) : suggestion);
+      const typed = (text.split(/\r?\n/)[line - 1] ?? '').trim();
+      // Instant first: the real names, no AI. Then the AI: the rest of a half-typed line, or the next line.
+      let suggestion = quickSuggest(text, line, readVocabulary(dir));
+      let source = suggestion ? 'quick' : '';
+      if (!suggestion && !values.quick) {
+        suggestion = typed && !/^(\d+[.)]|[-*•])$/.test(typed) ? await finishLine(context(dir), text, line) : await suggestNext(context(dir), text, line);
+        source = suggestion ? 'ai' : '';
+      }
+      console.log(values.json ? JSON.stringify({ line, text: suggestion, source }) : suggestion);
+      return 0;
+    }
+
+    case 'steps': {
+      const [name] = positionals;
+      const line = Number(values.line);
+      if ((!name && !values.stdin) || !line) throw new Error('npx testwhisper cases steps <file> --line <number of the title line>');
+      const file = name ? path.resolve(dir, name) : '';
+      const text = values.stdin ? fs.readFileSync(0, 'utf8') : fs.readFileSync(file, 'utf8');
+      if (!values.json) console.log('✍️  Writing the steps with the AI...');
+      const steps = await writeSteps(context(dir), text, line);
+      if (values.json) {
+        console.log(JSON.stringify({ line, steps }));
+        return 0;
+      }
+      if (!steps.length) {
+        console.log('This test case already has steps. To add missing test cases: npx testwhisper cases complete <file>');
+        return 0;
+      }
+      if (values.write && file) {
+        const lines = text.split(/\r?\n/);
+        let title = line - 1;
+        while (title > 0 && !/^\s*#{1,6}\s/.test(lines[title])) title--;
+        lines.splice(title + 1, 0, ...steps);
+        fs.writeFileSync(file, lines.join('\n'));
+        console.log(`✅ ${steps.length} steps written under "${lines[title].replace(/^\s*#+\s*/, '')}". Review them, then run: npm run test:cases`);
+      } else console.log(steps.join('\n'));
+      return 0;
+    }
+
+    case 'page': {
+      if (!positionals.length) throw new Error('Which page? npx testwhisper cases page /login /signup   (or a full address)');
+      console.log(`🔎 Learning the names on ${positionals.length} page(s)...`);
+      const pages = await capturePages(context(dir), positionals);
+      for (const [page, found] of Object.entries(pages).filter(([page]) => positionals.some((p) => page === path.basename(p) || page.endsWith(p.replace(/^https?:\/\/[^/]+/, '').replace(/\/$/, '')) || p === page))) {
+        console.log(`  ${page}: ${found.buttons.length} buttons, ${found.fields.length} fields, ${found.dropdowns?.length ?? 0} dropdowns, ${found.checks?.length ?? 0} checkboxes, ${found.links.length} links`);
+      }
+      console.log('✅ Saved in .testwhisper/pages.json. Suggestions now use these names: commit it so the team gets them too.');
       return 0;
     }
 

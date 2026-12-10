@@ -38,6 +38,8 @@ Formats: `.md`, `.txt`, `.feature`, `.csv`, `.tsv`, `.xlsx`, `.json`. Files and 
 
 Test data: write `<name>` (or `{name}`) in the steps and a `| name |` table under the test case, or `Data: users.csv` (also `.xlsx`, `.json`). In a CSV or Excel test case file, a **Data** column. The test runs once per row.
 
+Less typing while writing test cases: `npx testwhisper cases next <file> --line <n>` finishes or suggests a line (instant with `--quick`, using the real names of your app), `cases steps <file> --line <n> --write` writes all the steps of a test case from its title, and `cases page /login` learns the names on a page. The GhostCoder VS Code extension shows these as grey text and buttons.
+
 Add the reporter to group failures and list fixes in `test-results/testwhisper-review.md`:
 
 ```ts

@@ -1,0 +1,4 @@
+{
+  // GhostCoder shows suggestions as grey text while you write test cases, and buttons above each one
+  "recommendations": ["ghostcoder-qa.ghostcoder-for-qa"]
+}

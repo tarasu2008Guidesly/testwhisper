@@ -156,14 +156,39 @@ export function workflow(stackId, provider, model) {
     '- run: npx playwright install --with-deps chromium',
   ];
   const steps = (list) => list.map((step) => `      ${step}`).join('\n\n');
-  const upload = (name) => `- uses: actions/upload-artifact@v4
+  const upload = (name, extra = '') => `- uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ${name}
           path: |
             playwright-report/
-            test-results/
+            test-results/${extra}
           if-no-files-found: ignore`;
+  // The steps the AI saved and the fixes it found. Without this they are lost when the job ends.
+  const keepFixes = [
+    `- name: Show the testwhisper review on the run page
+        if: always()
+        run: cat test-results/testwhisper-review.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true`,
+    upload('ai-results', '\n            .testwhisper/\n            generated/'),
+    `- name: Open a pull request with the new steps and fixes
+        if: always()
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain -- .testwhisper generated)" ]; then echo "No new steps or fixes."; exit 0; fi
+          branch="testwhisper/fixes-\${{ github.run_number }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add .testwhisper generated
+          git commit -m "testwhisper: steps and fixes from run \${{ github.run_number }}"
+          git push origin "$branch"
+          echo "Steps the AI saved and fixes it found. Check them, then merge so the next runs need less AI." > /tmp/pr.md
+          echo >> /tmp/pr.md
+          cat test-results/testwhisper-review.md >> /tmp/pr.md 2>/dev/null || true
+          gh pr create --title "testwhisper: review AI fixes (run \${{ github.run_number }})" --body-file /tmp/pr.md \\
+            || echo "::warning::Could not open the pull request. In GitHub: Settings > Actions > General > allow GitHub Actions to create pull requests. The fixes are in the ai-results download."`,
+  ];
   const ollama = [
     '- name: Keep the AI model between runs\n        uses: actions/cache@v4\n        with:\n          path: ~/.ollama/models\n          key: ollama-' + model.replace(/[^\w.-]/g, '-'),
     `- name: Start Ollama\n        run: |\n          curl -fsSL https://ollama.com/install.sh | sh\n          sudo systemctl stop ollama || true\n          (ollama serve > /tmp/ollama.log 2>&1 &)\n          timeout 60 sh -c 'until ollama list > /dev/null 2>&1; do sleep 1; done'\n          ollama pull ${model}`,
@@ -189,17 +214,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-${steps([...setup, '- name: Check that no secrets are in git\n        run: npx testwhisper guard', `- run: ${stack.ui}`, upload('ui-results')])}
+${steps([...setup, '- name: Check that no secrets are in git\n        run: npx testwhisper guard', `- run: ${stack.ui}`, `- name: Playwright code written from passed test cases\n        run: ${stack.generated}`, upload('ui-results')])}
 
   # Runs every night, or when you press "Run workflow". It never blocks a pull request.
   ai:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # write: to open a pull request with the steps and fixes the AI found
+    permissions:
+      contents: write
+      pull-requests: write
     env:
       # Add these in GitHub: Settings > Secrets and variables > Actions
 ${keyName ? `      ${keyName}: \${{ secrets.${keyName} }}\n` : ''}      TEST_PASSWORD: \${{ secrets.TEST_PASSWORD }}
     steps:
-${steps([...setup, ...(provider === 'ollama' ? ollama : []), `- run: ${stack.ai}`, upload('ai-results')])}
+${steps([...setup, ...(provider === 'ollama' ? ollama : []), `- run: ${stack.ai}`, ...keepFixes])}
 `;
 }

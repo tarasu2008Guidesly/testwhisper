@@ -5,7 +5,7 @@ const playwright = {
   ui: 'npx playwright test --project=ui',
   ai: 'npx playwright test --project=ai',
   cases: 'npx playwright test --project=ai tests/ai/cases',
-  generated: 'npx playwright test --project=generated',
+  generated: 'npx playwright test --project=generated --pass-with-no-tests',
   report: 'npx playwright show-report',
 };
 

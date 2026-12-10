@@ -154,5 +154,13 @@ Commit everything except `.env`, `.auth/`, `test-results/` and `playwright-repor
 ### How do I keep secrets out of git?
 Run `npm run guard`. It runs before every commit by itself.
 
+### Does healing work on GitHub Actions?
+Yes. The workflow in `.github/workflows/` runs the AI tests every night, or when you click **Run workflow** on the Actions tab.
+- Add your secrets in GitHub (**Settings → Secrets and variables → Actions**): the AI key if you use a cloud AI, and `TEST_PASSWORD`.
+- New saved steps and fixes are sent back to you as a **pull request** named "testwhisper: review AI fixes". Check it and merge it, so the next runs need less AI.
+- To allow that pull request, turn on **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**. Without it, the fixes are in the **ai-results** download of the run.
+- The review is also shown on the run's summary page.
+- Every push and pull request runs the normal tests and the code in `generated/`, with no AI, so a red result there is a real problem.
+
 ### A new person joins. What do they do?
 `npm install`, copy `.env.example` to `.env` and fill it in, then `npm run doctor`.

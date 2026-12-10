@@ -30,7 +30,13 @@ for (const stack of Object.keys(STACKS)) {
     assert.equal(JSON.parse(read('package.json')).testwhisper.stack, stack);
     assert.match(read(`ai.config.${STACKS[stack].config}`), /https:\/\/staging\.example\.com/);
     assert.match(read('.env'), /^GROQ_API_KEY=$/m);
-    assert.match(read('.github/workflows/tests.yml'), /secrets\.GROQ_API_KEY/);
+    const workflow = read('.github/workflows/tests.yml');
+    assert.match(workflow, /secrets\.GROQ_API_KEY/);
+    // The fixes found at night come back as a pull request, and the generated code runs on every push
+    assert.match(workflow, /gh pr create/);
+    assert.match(workflow, /\.testwhisper\/\n\s+generated\//);
+    assert.match(workflow, /--project=generated --pass-with-no-tests/);
+    assert.match(workflow, /pull-requests: write/);
     assert.ok(fs.existsSync(path.join(dir, 'practice/form.html')));
     // The test case folder, every format sample, the notes and the help
     for (const file of ['tests/cases/practice.md', 'tests/cases/my-first.md', 'tests/cases/README.md', 'knowledge/README.md', 'generated/README.md', 'HELP.md', 'pages/README.md', 'tests/ai/README.md', 'tests/ui/README.md', '.testwhisper/README.md']) {

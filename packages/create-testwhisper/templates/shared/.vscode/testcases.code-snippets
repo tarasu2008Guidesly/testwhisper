@@ -1,0 +1,37 @@
+{
+  // Shortcuts for writing test cases in tests/cases/. Type the prefix, then press Tab.
+  // Tab again jumps to the next part to fill in.
+  "New test case": {
+    "scope": "markdown,plaintext",
+    "prefix": "tc",
+    "body": ["# ${1:What the user does}", "1. Open ${2:/page}", "2. ${3:Click \"Button name\"}", "Expected: \"${4:Text the user sees}\" appears", "$0"],
+    "description": "A test case: title, steps and an exact expected result"
+  },
+  "New negative test case": {
+    "scope": "markdown,plaintext",
+    "prefix": "tcneg",
+    "body": ["# ${1:Empty email shows an error} @negative", "1. Open ${2:/signup}", "2. ${3:Click \"Sign up\"}", "Expected: \"${4:Email is required}\" appears", "$0"],
+    "description": "A negative test case: wrong or empty input, and the error the user sees"
+  },
+  "New boundary test case": {
+    "scope": "markdown,plaintext",
+    "prefix": "tcbound",
+    "body": ["# ${1:Name with the maximum length is saved} @boundary", "1. Open ${2:/account}", "2. Type \"${3:50 characters of text here}\" in ${4:Name}", "3. Click \"${5:Save}\"", "Expected: \"${6:Saved}\" appears", "$0"],
+    "description": "A boundary test case: the longest, shortest or limit value"
+  },
+  "Settings for this file": {
+    "scope": "markdown,plaintext",
+    "prefix": "settings",
+    "body": ["---", "baseURL: ${1:https://staging.example.com}", "allowFormSubmit: ${2|true,false|}", "---", "$0"],
+    "description": "Front matter: the website and permissions for the test cases in this file"
+  },
+  "Open a page": { "scope": "markdown,plaintext", "prefix": "open", "body": "Open ${1:/login}", "description": "Goes to the page directly, without AI" },
+  "Click": { "scope": "markdown,plaintext", "prefix": "click", "body": "Click \"${1:Button name}\"", "description": "Click a button or link by the name on the screen" },
+  "Type": { "scope": "markdown,plaintext", "prefix": "type", "body": "Type \"${1:value}\" in ${2:Field name}", "description": "Type exact test data in a field" },
+  "Type a secret": { "scope": "markdown,plaintext", "prefix": "secret", "body": "Type the secret ${1:TEST_PASSWORD} in ${2:Password}", "description": "A password from .env. The AI never sees it" },
+  "Choose": { "scope": "markdown,plaintext", "prefix": "choose", "body": "Choose \"${1:Option}\" in ${2:Dropdown name}", "description": "Pick an option in a dropdown" },
+  "Tick": { "scope": "markdown,plaintext", "prefix": "tick", "body": "Tick \"${1:I agree}\"", "description": "Tick a checkbox" },
+  "Press a key": { "scope": "markdown,plaintext", "prefix": "press", "body": "Press ${1|Enter,Tab,Escape|}", "description": "Press a key" },
+  "Check text": { "scope": "markdown,plaintext", "prefix": "check", "body": "Check that \"${1:Text the user sees}\" appears", "description": "Exact check, without AI" },
+  "Expected": { "scope": "markdown,plaintext", "prefix": "exp", "body": "Expected: \"${1:Text the user sees}\" appears", "description": "The expected result, checked exactly" }
+}

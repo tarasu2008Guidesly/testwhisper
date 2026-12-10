@@ -42,6 +42,7 @@ It asks a few questions, installs everything, and checks that it works. You need
 
 ## What you get
 
+- **Help while you write test cases**: VS Code shortcuts (`tc`, `click`, `check`…) in `.md` files, `npx testwhisper cases lint` with no AI, and the AI writes cases from acceptance criteria (`cases new`) or adds the missing ones (`cases complete`).
 - **Test cases in any format**: `.md`, `.txt`, Gherkin `.feature`, `.csv`, `.tsv`, Excel `.xlsx` and `.json`, including exports from Jira, TestRail, Zephyr and Xray.
 - **Playwright code from passed tests**, with stable locators (test id, role, label). Passwords stay in `.env`.
 - **Self-healing in 8 layers**:

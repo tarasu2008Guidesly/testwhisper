@@ -1,0 +1,9 @@
+{
+  // Suggestions while you type in test case files (.md). Type "tc", "click", "check"... and press Tab.
+  "[markdown]": {
+    "editor.quickSuggestions": { "other": "on", "comments": "off", "strings": "off" },
+    "editor.snippetSuggestions": "top",
+    "editor.wordBasedSuggestions": "off",
+    "editor.tabCompletion": "on"
+  }
+}

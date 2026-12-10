@@ -7,6 +7,10 @@ const HELP = `testwhisper <command>
   guard               Check that no secrets (.env, .auth, keys) can end up in git
   guard --fix         ...and take them out of git. Local files are kept
   guard --install     Run the guard before every commit
+  cases lint          Check your test cases against the rules (no AI)
+  cases new <name>    Write test cases from acceptance criteria with the AI
+  cases complete <f>  Write missing steps and add missing test cases with the AI
+  cases               All "cases" commands
   review              Accept or reject the steps the AI fixed (heals)
   review --accept-all Accept every new fix
   help                Show the "How do I…" guide (HELP.md)
@@ -31,6 +35,8 @@ async function main(): Promise<number> {
   switch (command) {
     case 'doctor':
       return (await import('./doctor.js')).runDoctor(dir);
+    case 'cases':
+      return (await import('./cases/cli.js')).runCases(dir, flags);
     case 'review':
       return (await import('./review.js')).runReview(dir, flags);
     case 'help':

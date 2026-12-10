@@ -10,6 +10,13 @@ Put your test cases here. **No code needed.** Each file can hold many test cases
 
 Run them: `npm run test:cases`
 
+## Help while you write
+
+- **In VS Code**: in a `.md` file, type `tc` and press Tab for a new test case. Also `tcneg`, `tcbound`, `open`, `click`, `type`, `secret`, `choose`, `tick`, `check`, `exp`.
+- **Check your cases** (no AI, instant): `npm run lint:cases`
+- **From a ticket**: save the acceptance criteria in a file, then `npx testwhisper cases new login --from ticket.txt`
+- **Fill in the rest**: write only the titles, then `npx testwhisper cases complete tests/cases/login.md`. It writes the steps and adds missing negative and boundary cases, marked for your review.
+
 ## Formats you can use
 
 | Format | Example | Where it often comes from |

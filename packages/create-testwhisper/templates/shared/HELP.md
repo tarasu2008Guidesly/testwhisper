@@ -47,6 +47,18 @@ Expected: "Welcome, demo" appears
 - Checks: `Check that "Order placed" appears` is exact and needs no AI. Without quotes (`Check that the cart is empty`) the AI looks.
 - Pages: `Open /login` or `Open the home page` goes there directly.
 
+### Can the AI write the test cases for me?
+Yes, and you review them:
+- From acceptance criteria: save them in a file (`ticket.txt`), then `npx testwhisper cases new login --from ticket.txt`. Or `--ac "Users can reset their password by email"`.
+- Write only the titles of the cases you want, then `npx testwhisper cases complete tests/cases/login.md`. The AI writes their steps and adds the cases you missed (wrong input, empty fields, limits). New ones start with a "Suggested by testwhisper" line. Add `--dry-run` to only look.
+- A bigger model writes better cases. See "How do I add a stronger model for hard steps?"
+
+### How do I check my test cases before I run them?
+`npm run lint:cases`. No AI, so it is instant. It finds cases with no steps or no check, vague results such as "works fine", values that are not given ("Type a name"), passwords in the file, and missing negative or boundary cases.
+
+### Is there autocomplete while I type?
+In VS Code, yes. In a `.md` file in `tests/cases/`, type `tc` and press Tab for a whole test case, then Tab again to jump to the next part. Short ones for steps: `open`, `click`, `type`, `secret`, `choose`, `tick`, `press`, `check`, `exp`. They are in `.vscode/testcases.code-snippets`: add your own there.
+
 ### How do I use test cases from Jira, TestRail, Zephyr, Xray or Excel?
 Export them as **CSV, Excel (.xlsx) or JSON** and put the file in `tests/cases/`. The columns are found by name (Title/Summary, Steps/Action, Expected Result, ID/Key, Labels).
 See `tests/cases/_examples/` for one sample of each format.

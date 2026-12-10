@@ -10,6 +10,9 @@ import { notesFor } from '../knowledge';
 import { AiServiceError } from '../llm';
 import { stepCode, writeGenerated, type CodeStep } from './codegen';
 import { findCaseFiles, loadCases, type TestCase } from './load';
+import { isCheck } from './words';
+
+export { isCheck };
 
 /**
  * Runs test case files as Playwright tests: one test per test case, one step per line.
@@ -41,10 +44,8 @@ export type Problem = {
 export type Stats = { lines: number; withoutAi: number; aiCalls: number; retried: number };
 
 const ACTION_WORDS = /\b(click|type|enter|choose|select|tick|untick|press|open|go to|hover|scroll|fill)\b/i;
-const CHECK_WORDS = /^(then\b|check|verify|ensure|expect|assert|validate|confirm)\b|\bshould\b|\b(appears?|is (shown|visible|displayed))\b/i;
 const PAGE_ERROR = /\b(404|500|502|503)\b|page not found|something went wrong|internal server error|an error (has )?occurred|service unavailable/i;
 
-export const isCheck = (line: string) => CHECK_WORDS.test(line);
 
 /** 'Check that "Thank you" appears' → 'Thank you'. Only for checks of one exact text. */
 export function exactText(line: string): string | null {

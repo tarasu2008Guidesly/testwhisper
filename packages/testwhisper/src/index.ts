@@ -134,3 +134,4 @@ export type { AiConfig, AiResult };
 export type { CustomTool } from './tools';
 export { loadCases, findCaseFiles, type TestCase } from './cases/load';
 export type { Problem } from './cases/runner';
+export { lintCases, writeCases, completeCases, suggestNext, type Issue, type Completion } from './cases/write';

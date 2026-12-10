@@ -15,6 +15,7 @@ export function packageJson(name, stackId, engine) {
         'test:generated': stack.generated,
         'test:failed': 'npx playwright test --last-failed',
         report: stack.report,
+        'lint:cases': 'testwhisper cases lint',
         review: 'testwhisper review',
         help: 'testwhisper help',
         doctor: 'testwhisper doctor',
@@ -109,6 +110,7 @@ UI tests with ${stack.title} and AI. Made with testwhisper.
 | Command | What it does |
 |---|---|
 | \`npm run test:cases\` | Your plain-English test cases in \`tests/cases/\` (${provider}) |
+| \`npm run lint:cases\` | Check your test cases against the rules. No AI |
 | \`npm run test:generated\` | Playwright code written from passed test cases. No AI |
 | \`npm run test:failed\` | Only the tests that failed in the last run |
 | \`npm run test:ui\` | Normal tests, without AI |
@@ -132,6 +134,7 @@ UI tests with ${stack.title} and AI. Made with testwhisper.
 | \`pages/\` | One file per page of your website |
 | \`tests/ui/\`, \`tests/ai/\` | Normal tests and AI tests in code |
 | \`practice/\` | A form on your own computer, to try the AI |
+| \`.vscode/\` | Shortcuts for writing test cases in VS Code: type \`tc\` and press Tab |
 | \`.testwhisper/\` | Saved AI steps and fixes. Commit them: later runs need no AI |
 
 Every folder has a \`README.md\` that says what to put in it.

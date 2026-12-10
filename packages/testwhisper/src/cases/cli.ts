@@ -13,6 +13,7 @@ export const CASES_HELP = `testwhisper cases <command>
   complete <file>                 Write the steps of test cases that have only a title, and add missing cases
   complete <file> --from <file>   ...using the acceptance criteria too. --dry-run shows the result only
   next <file> --line <n>          The next line at line n, for editors (autocomplete). --json for tools
+  next --stdin --line <n>         ...with the text sent on stdin (unsaved changes in an editor)
 `;
 
 const ICON: Record<Issue['level'], string> = { error: '❌', warning: '⚠️ ', tip: '💡' };
@@ -54,6 +55,7 @@ export async function runCases(dir: string, args: string[]): Promise<number> {
       force: { type: 'boolean' },
       'dry-run': { type: 'boolean' },
       json: { type: 'boolean' },
+      stdin: { type: 'boolean' },
     },
   });
 
@@ -117,8 +119,10 @@ export async function runCases(dir: string, args: string[]): Promise<number> {
     case 'next': {
       const [name] = positionals;
       const line = Number(values.line);
-      if (!name || !line) throw new Error('npx testwhisper cases next <file> --line <number>');
-      const suggestion = await suggestNext(context(dir), fs.readFileSync(path.resolve(dir, name), 'utf8'), line);
+      if ((!name && !values.stdin) || !line) throw new Error('npx testwhisper cases next <file> --line <number>   (or --stdin to read the text, for unsaved editors)');
+      // Editors send the text as it is on the screen, which may not be saved yet
+      const text = values.stdin ? fs.readFileSync(0, 'utf8') : fs.readFileSync(path.resolve(dir, name), 'utf8');
+      const suggestion = await suggestNext(context(dir), text, line);
       console.log(values.json ? JSON.stringify({ line, text: suggestion }) : suggestion);
       return 0;
     }

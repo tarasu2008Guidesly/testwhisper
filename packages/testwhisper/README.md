@@ -101,5 +101,5 @@ import { lintCases, writeCases, completeCases, suggestNext } from 'testwhisper';
 | `npx testwhisper cases lint` | Checks your `.md` / `.txt` test cases against simple rules, with no AI (`--strict` fails on warnings too) |
 | `npx testwhisper cases new <name> --from ticket.txt` | Writes `tests/cases/<name>.md` from acceptance criteria with the AI (`--ac "<text>"`, `--count 8`) |
 | `npx testwhisper cases complete <file>` | Writes the steps of test cases that have only a title, and adds missing negative and boundary cases (`--dry-run`) |
-| `npx testwhisper cases next <file> --line <n>` | The next line at the cursor, for editors and plugins (`--json`) |
+| `npx testwhisper cases next <file> --line <n>` | The next line at the cursor, for editors and plugins (`--json`; `--stdin` for unsaved text). GhostCoder uses it for ghost text in `.md` test cases |
 | `npx testwhisper help` | The commands, and the questions in your `HELP.md` |

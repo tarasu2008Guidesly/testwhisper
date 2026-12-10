@@ -154,6 +154,24 @@ test.describe('the cases command', () => {
     await expect(run('node', [CLI, 'cases', 'lint'], { cwd: dir })).rejects.toMatchObject({ code: 1 });
   });
 
+  test('next reads unsaved text from stdin and answers in JSON, for editors', async () => {
+    const dir = tempProject();
+    const ai = await startFakeAi(['2. Click "Sign in"']);
+    try {
+      const child = execFile('node', [CLI, 'cases', 'next', '--stdin', '--line', '3', '--json'], { cwd: dir });
+      child.stdin!.end('# Log in\n1. Open /login\n\n');
+      const stdout = await new Promise<string>((resolve, reject) => {
+        let out = '';
+        child.stdout!.on('data', (chunk) => (out += chunk));
+        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`exit ${code}`))));
+      });
+      expect(JSON.parse(stdout)).toEqual({ line: 3, text: '2. Click "Sign in"' });
+      expect(ai.requests[0].messages[1].content).toContain('1. Open /login');
+    } finally {
+      await ai.stop();
+    }
+  });
+
   test('new writes the file and never overwrites one', async () => {
     const dir = tempProject();
     fs.writeFileSync(path.join(dir, 'ticket.txt'), 'AC1: A user can add a lamp to the cart.');

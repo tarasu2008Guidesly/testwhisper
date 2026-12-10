@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { findConfigFile, loadConfig, type ResolvedConfig } from './config';
 import { checkSecrets } from './guard';
-import { askModel, ollamaUrl } from './llm';
+import { askModel, GPU_FILE, ollamaUrl, readCpuNotes, writeCpuNotes } from './llm';
 
 /** Checks everything a test needs, and says how to fix what is missing. */
-export async function runDoctor(dir: string): Promise<number> {
+export async function runDoctor(dir: string, flags: string[] = []): Promise<number> {
   let problems = 0;
   const ok = (text: string) => console.log(`✅ ${text}`);
   const bad = (text: string, fix: string) => {
@@ -65,6 +65,16 @@ async function checkModel(config: ResolvedConfig, ok: Report, bad: Problem) {
     if (!model) return bad(`The model ${config.model} is not downloaded`, `Run: ollama pull ${config.model}`);
     if (model.capabilities && !model.capabilities.includes('tools')) {
       return bad(`${config.model} cannot use tools`, 'Choose a model with the "tools" label on https://ollama.com/search?c=tools');
+    }
+    const notes = readCpuNotes();
+    const note = notes[config.model];
+    if (note && process.argv.includes('--retry-gpu')) {
+      delete notes[config.model];
+      writeCpuNotes(notes);
+      ok(`${config.model} will try the graphics card again on the next run`);
+    } else if (note) {
+      ok(`${config.model} runs on the CPU on this computer: it crashed on the graphics card on ${note.date} (${note.reason})`);
+      console.log(`   → After updating Ollama or the graphics driver, try the graphics card again: npx testwhisper doctor --retry-gpu  (saved in ${GPU_FILE})`);
     }
     const size = parseFloat(model.details?.parameter_size ?? '');
     if (size && size < 3) {

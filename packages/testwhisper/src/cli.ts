@@ -4,6 +4,7 @@ import { installHook, runGuard } from './guard';
 const HELP = `testwhisper <command>
 
   doctor              Check that everything is ready, and how to fix it
+  doctor --retry-gpu  Use the graphics card again for a model that crashed on it before
   guard               Check that no secrets (.env, .auth, keys) can end up in git
   guard --fix         ...and take them out of git. Local files are kept
   guard --install     Run the guard before every commit
@@ -34,7 +35,7 @@ async function main(): Promise<number> {
 
   switch (command) {
     case 'doctor':
-      return (await import('./doctor.js')).runDoctor(dir);
+      return (await import('./doctor.js')).runDoctor(dir, flags);
     case 'cases':
       return (await import('./cases/cli.js')).runCases(dir, flags);
     case 'review':

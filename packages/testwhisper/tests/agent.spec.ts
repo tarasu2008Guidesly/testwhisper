@@ -1,3 +1,4 @@
+import { readCpuNotes, writeCpuNotes } from '../dist/llm';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
@@ -259,6 +260,10 @@ test.describe('AI service problems', () => {
     expect(result.passed).toBe(true);
     expect(result.requests[0].options.num_gpu).toBeUndefined();
     expect(result.requests.slice(1).every((request) => request.options.num_gpu === 0)).toBe(true);
+    // Remembered on this computer: the next runs start on the CPU, with no crash first
+    expect(readCpuNotes()['crash-model']).toMatchObject({ reason: 'connection closed' });
+    writeCpuNotes({});
+    expect(readCpuNotes()).toEqual({});
   });
   test('Ollama: a missing model says how to get it', async ({ page }) => {
     await expect(run(page, [{ status: 404 }], { model: 'abc' })).rejects.toThrow('ollama pull abc');

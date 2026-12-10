@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { ResolvedConfig } from './config';
 import { PROVIDERS } from './providers';
 import type { Tool, ToolInput } from './tools';
@@ -54,8 +57,34 @@ export function ollamaUrl(): string {
   return url.origin;
 }
 
-// Remembered for this process: the model crashed on the graphics card but works on the CPU
-const cpuOnly = new Set<string>();
+/**
+ * A model that crashed on the graphics card of this computer is remembered here, so later runs start on the CPU
+ * instead of crashing first. It is about this computer, not the project, so it is kept in the user's folder.
+ * npx testwhisper doctor --retry-gpu forgets it, for example after updating Ollama or the graphics driver.
+ */
+export const GPU_FILE = path.join(process.env.TESTWHISPER_HOME || path.join(os.homedir(), '.testwhisper'), 'ollama-cpu.json');
+export type CpuNote = { date: string; reason: string };
+
+export function readCpuNotes(): Record<string, CpuNote> {
+  try {
+    return JSON.parse(fs.readFileSync(GPU_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+export function writeCpuNotes(notes: Record<string, CpuNote>) {
+  try {
+    if (!Object.keys(notes).length) return fs.rmSync(GPU_FILE, { force: true });
+    fs.mkdirSync(path.dirname(GPU_FILE), { recursive: true });
+    fs.writeFileSync(GPU_FILE, `${JSON.stringify(notes, null, 2)}\n`);
+  } catch {
+    // Only a speed-up: without the file, the next run finds out again
+  }
+}
+
+const cpuOnly = new Set<string>(Object.keys(readCpuNotes()));
+let toldCpu = false;
 
 async function askOllama(config: ResolvedConfig, messages: Message[], tools: Record<string, Tool>): Promise<Reply> {
   const send = (options: Record<string, unknown>) =>
@@ -76,12 +105,23 @@ async function askOllama(config: ResolvedConfig, messages: Message[], tools: Rec
     });
 
   const onCpu = { num_gpu: 0 };
-  let response = await send({ ...(cpuOnly.has(config.model) && onCpu), ...config.ollamaOptions });
-  // A 500 usually means the model did not fit on the graphics card. Try once more on the CPU.
+  const useCpu = cpuOnly.has(config.model) && config.ollamaOptions.num_gpu === undefined;
+  if (useCpu && !toldCpu) {
+    toldCpu = true;
+    console.log(`ℹ️ ${config.model} runs on the CPU on this computer: it crashed on the graphics card before. To try the graphics card again: npx testwhisper doctor --retry-gpu`);
+  }
+  let response = await send({ ...(useCpu && onCpu), ...config.ollamaOptions });
+  // A 500 usually means the model did not fit on the graphics card, or its driver failed. Try once more on the CPU.
   if (response.status === 500 && !cpuOnly.has(config.model) && config.ollamaOptions.num_gpu === undefined) {
-    console.warn(`⚠️ ${config.model} crashed in Ollama. Trying again on the CPU (slower).`);
+    const reason = String((response.body as any)?.error ?? 'unknown error').split('\n')[0].slice(0, 200);
+    console.warn(`⚠️ ${config.model} crashed on the graphics card (Ollama said: ${reason}). Trying the CPU (slower).`);
     cpuOnly.add(config.model);
     response = await send({ ...onCpu, ...config.ollamaOptions });
+    if (response.status === 200) {
+      writeCpuNotes({ ...readCpuNotes(), [config.model]: { date: new Date().toISOString().slice(0, 10), reason } });
+      console.warn(`   It works on the CPU. Saved: from now on ${config.model} starts on the CPU on this computer, with no crash first.`);
+      console.warn('   To use the graphics card again after updating Ollama or the graphics driver: npx testwhisper doctor --retry-gpu');
+    }
   }
 
   const body: any = response.body;

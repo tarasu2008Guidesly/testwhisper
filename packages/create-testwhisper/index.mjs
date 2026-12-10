@@ -24,6 +24,7 @@ const HELP = `npm init testwhisper@latest [folder] [-- options]
   --test-site         The AI may send forms on this website
   --no-ci             Do not add GitHub Actions
   --no-install        Only create the files
+  --no-open           Do not open the new project in VS Code at the end
   --yes               Ask nothing: use the options above and the defaults
 
 Add testwhisper to a project you already have (your files are not changed):
@@ -37,7 +38,7 @@ const { values: flags, positionals } = parseArgs({
   allowNegative: true,
   options: {
     stack: { type: 'string' }, url: { type: 'string' }, provider: { type: 'string' }, model: { type: 'string' }, 'api-url': { type: 'string' },
-    'test-site': { type: 'boolean' }, ci: { type: 'boolean' }, add: { type: 'boolean' }, folder: { type: 'string' }, 'dry-run': { type: 'boolean' }, install: { type: 'boolean', default: true }, yes: { type: 'boolean', short: 'y' }, help: { type: 'boolean', short: 'h' },
+    'test-site': { type: 'boolean' }, ci: { type: 'boolean' }, add: { type: 'boolean' }, folder: { type: 'string' }, 'dry-run': { type: 'boolean' }, open: { type: 'boolean', default: true }, install: { type: 'boolean', default: true }, yes: { type: 'boolean', short: 'y' }, help: { type: 'boolean', short: 'h' },
   },
 });
 
@@ -289,7 +290,11 @@ function writeProject(dir, answers) {
 /** The questions about the website and the AI, the same for a new project and an existing one */
 async function askAi() {
   const baseURL = await askAddress('\nAddress of the website you want to test', flags.url, 'http://localhost:3000');
-  const testSite = flags['test-site'] ?? (await yesNo('Is it a test site, where the AI may send forms?', false));
+  // On a live site, submitting a form can create a real account, order or email. On a test site it is what tests do.
+  const looksLikeTest = /^https?:\/\/(localhost|127\.|\[::1\]|[^/]*\b(test|testing|staging|stage|stg|dev|qa|uat|sandbox|preview|demo)\b)/i.test(baseURL);
+  const testSite =
+    flags['test-site'] ??
+    (await yesNo(`May the AI press Submit, Save or Send on this site? Yes for a test or staging site, no for a live site (it could create real orders or emails)`, looksLikeTest));
   let provider = await choose('Which AI?', PROVIDERS, flags.provider, 'ollama');
   if (provider === 'ollama') provider = await makeSureOllama();
   const apiURL = provider === 'custom' ? await askAddress('Address of the AI service, for example http://localhost:1234/v1', flags['api-url'], '') : '';
@@ -354,14 +359,14 @@ function install(dir, id) {
  * Explorer. Offer to open it in the same window, with its README, so the next steps are on screen.
  */
 async function openInEditor(dir) {
-  if (!prompt || process.env.TERM_PROGRAM !== 'vscode' || dir.includes('"')) return false;
+  if (!prompt || !flags.open || process.env.TERM_PROGRAM !== 'vscode' || dir.includes('"')) return false;
   const app = process.env.VSCODE_GIT_ASKPASS_NODE ?? process.env.VSCODE_IPC_HOOK_CLI ?? '';
   const [editor, name] = /cursor/i.test(app) ? ['cursor', 'Cursor'] : /windsurf/i.test(app) ? ['windsurf', 'Windsurf'] : ['code', 'VS Code'];
   if (!exists(editor)) {
     console.log(`\nTo see the project in ${name}: File > Open Folder > ${dir}`);
     return false;
   }
-  if (!(await yesNo(`\nOpen the project in this ${name} window now?`, true))) return false;
+  console.log(`\n📂 Opening the project in this ${name} window…`);
   // -r: in this window. The README opens too, so the next steps are on screen.
   const opened = spawnSync(`${editor} -r "${dir}" "${path.join(dir, 'README.md')}"`, { shell: true, stdio: 'ignore' }).status === 0;
   if (!opened) console.log(`Could not open it. In ${name}: File > Open Folder > ${dir}`);
@@ -372,7 +377,7 @@ function nextSteps(dir, id, ready, opened = false) {
   const stack = STACKS[id];
   const folder = path.relative(process.cwd(), dir) || '.';
   const steps = [...(opened ? [] : [`cd ${/\s/.test(folder) ? `"${folder}"` : folder}`]), ...(flags.install ? [] : ['npm install', ...stack.install])];
-  if (opened) console.log(`\n📂 The project is opening in this window. In its terminal (Terminal > New Terminal):`);
+  if (opened) console.log(`\nIn the project's terminal (Terminal > New Terminal):`);
   console.log(`\n${ready ? '🚀 Ready!' : flags.install ? 'Almost ready. Fix the points above first.' : 'Next:'} Try the practice test:\n`);
   for (const step of [...steps, stack.practice]) console.log(`  ${step}`);
   console.log(`\nThen write your own test cases in plain English in tests/cases/ and run: npm run test:cases`);

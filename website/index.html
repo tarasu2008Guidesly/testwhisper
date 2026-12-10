@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>testwhisper: AI Playwright tests</title>
+<meta name="claude:search" content="Home page for testwhisper, a free npm package that sets up Playwright UI tests with AI. Visitors read how plain-English test cases become Playwright tests that heal themselves, see the features and install steps, and open the privacy policy and terms. Dark navy product landing page in the style of a developer-tool website.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="testwhisper sets up Playwright UI tests with AI in one command. Write test cases in plain English or import them from Excel, Jira, TestRail, Zephyr and Xray. Passed tests become real Playwright code, and broken tests heal themselves.">
+<meta property="og:title" content="testwhisper: plain-English tests that heal themselves">
+<meta property="og:description" content="Playwright UI tests with AI, in one command: npm init testwhisper@latest">
+<meta property="og:image" content="og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="top">
+<div class="wrap nav">
+<a class="brand" href="#top"><img src="logo.svg" alt=""><span>test<b>whisper</b></span></a>
+<nav class="links" aria-label="Sections">
+<a href="#how">How it works</a>
+<a href="#features">Features</a>
+<a href="#healing">Self-healing</a>
+<a href="#install">Install</a>
+<a href="#faq">FAQ</a>
+<a class="btn pri" href="#install">Get started</a>
+</nav>
+</div>
+</header>
+
+<style>
+.hero{display:flex;flex-wrap:wrap;gap:48px;align-items:center;padding-block:80px 56px}
+.hero>div{flex:1 1 460px}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid #2E3A66;background:var(--card);color:#C7D2FE;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:500}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.hero h1{font-size:clamp(38px,5.4vw,60px);line-height:1.05;letter-spacing:-1px;margin:22px 0 18px}
+.hero h1 span{color:var(--teal)}
+.hero p.sub{font-size:19px;color:var(--soft);margin:0 0 28px;max-width:560px}
+.cmd{margin-top:22px;display:flex;align-items:center;gap:12px;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 14px;font-size:15px;color:#C9CFE6;max-width:460px}
+.cmd code{flex:1;color:#6EE7B7;overflow-wrap:anywhere}.cmd span{color:#7F89AC}
+.copy{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #2E3A66;background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer}
+.win{background:var(--code);border:1px solid #263063;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px -30px rgba(45,212,191,.25)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line2);background:var(--card);font-size:13px}
+.dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:50%;background:#3A4472}
+.bar .mono{color:var(--mute)}.ok{color:var(--green);font-weight:600}
+.pane{padding:16px 20px;font-size:13.5px;line-height:1.75;overflow-x:auto}
+.pane pre{margin:0;white-space:pre;font-size:13px}
+.arrow{display:block;padding:10px 20px;border-block:1px solid var(--line2);background:#101935;color:#C7D2FE;font-size:13px}
+.arrow b{color:var(--teal)}
+</style>
+<section id="top" class="wrap hero">
+<div>
+<span class="pill"><i></i> v0.3.0 · Free and open source · MIT</span>
+<h1>Write tests in plain English.<br><span>Let them heal themselves.</span></h1>
+<p class="sub">testwhisper sets up Playwright UI tests with AI in one command. Write a test case the way you would in Jira or Excel. The AI runs it in a real browser, writes the Playwright code when it passes, and fixes the test when a button is renamed. It runs on a free local model by default.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<a class="btn pri" href="#install"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-6-6-6M12 19h8"/></svg>Get started</a>
+<a class="btn sec2" href="https://www.npmjs.com/package/create-testwhisper">View on npm</a>
+</div>
+<div class="cmd"><span>$</span><code id="cmd">npm init testwhisper@latest</code><button class="copy" type="button" data-copy="npm init testwhisper@latest">Copy</button></div>
+</div>
+<div>
+<div class="win" role="img" aria-label="A plain-English test case file, then the Playwright code testwhisper wrote after it passed">
+<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="mono">tests/cases/booking.md</span><span class="ok">✓ 1 passed</span></div>
+<div class="pane"><pre><span class="c-c">---</span>
+<span class="c-k">baseURL</span>: practice/form.html
+<span class="c-c">---</span>
+<span style="color:#fff;font-weight:600"># Book a city tour</span>
+1. Open the form
+2. Type <span class="c-s">"Sam Lee"</span> in Full Name
+3. Choose <span class="c-s">"City tour"</span> in Trip
+4. Click Continue
+<span class="c-k">Expected</span>: <span class="c-s">"Thank you, Sam Lee"</span> appears</pre></div>
+<div class="arrow">↓ <b>testwhisper</b> runs it with AI, then writes <span class="mono">generated/booking/book-a-city-tour.spec.ts</span></div>
+<div class="pane"><pre><span class="c-k">test</span>(<span class="c-s">'Book a city tour'</span>, <span class="c-k">async</span> ({ page }) =&gt; {
+  <span class="c-k">await</span> page.goto(<span class="c-s">'/practice/form.html'</span>);
+  <span class="c-k">await</span> page.getByLabel(<span class="c-s">'Full Name'</span>).fill(<span class="c-s">'Sam Lee'</span>);
+  <span class="c-k">await</span> page.getByLabel(<span class="c-s">'Trip'</span>).selectOption(<span class="c-s">'City tour'</span>);
+  <span class="c-k">await</span> page.getByRole(<span class="c-s">'button'</span>, { name: <span class="c-s">'Continue'</span> }).click();
+  <span class="c-k">await</span> expect(page.getByText(<span class="c-s">'Thank you, Sam Lee'</span>)).toBeVisible();
+});</pre></div>
+</div>
+</div>
+</section>
+
+<style>
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:16px;overflow:hidden}
+.facts div{background:var(--code);padding:24px}
+.facts b{display:block;font:700 34px/1.2 "Space Grotesk",Inter,sans-serif;color:#fff}
+.facts span{color:var(--mute);font-size:14px}
+</style>
+<section class="wrap" style="padding-block:8px 48px" aria-label="Key facts">
+<div class="facts">
+<div><b>1 command</b><span>Playwright, the AI, sample tests, CI and help, set up and checked for you</span></div>
+<div><b>7 formats</b><span>Markdown, text, Gherkin, CSV, TSV, Excel and JSON test cases</span></div>
+<div><b>8 layers</b><span>of self-healing, from backup locators to notes about your app</span></div>
+<div><b>0 secrets</b><span>The AI types passwords but never sees them</span></div>
+</div>
+</section>
+
+<section id="how" class="wrap sec" style="--min:240px">
+<div class="kicker">How it works</div>
+<h2>From a test case to a passing test, then to code</h2>
+<p class="lead">You write what a user would do. testwhisper does the steps in a real browser, remembers what worked, and turns passed tests into Playwright code your team can review.</p>
+<div class="grid">
+<div class="card"><div class="mono" style="color:var(--teal);font-size:14px">Step 1</div><h3>Set up in one command</h3><p><code class="c-s">npm init testwhisper@latest</code> asks two questions, picks a model from a numbered list, installs everything and runs a practice test to prove it works.</p></div>
+<div class="card"><div class="mono" style="color:var(--teal);font-size:14px">Step 2</div><h3>Write the test case</h3><p>Put a <code class="c-s">.md</code> file in <code class="c-s">tests/cases/</code>: each heading is a test and each line a step. Or drop in an export from Jira, TestRail, Zephyr or Xray.</p></div>
+<div class="card"><div class="mono" style="color:var(--teal);font-size:14px">Step 3</div><h3>The AI runs it</h3><p>"Open" and exact checks run directly. Every other line is done by the AI in Chromium, and saved. The next run repeats it without AI.</p></div>
+<div class="card"><div class="mono" style="color:var(--teal);font-size:14px">Step 4</div><h3>Code, healing and a report</h3><p>A passed test becomes Playwright code in <code class="c-s">generated/</code>. A failure says if it looks like a bug or a page change.</p></div>
+</div>
+</section>
+
+<style>
+.ba{display:flex;flex-wrap:wrap;gap:20px}
+.ba>div{flex:1 1 440px;background:var(--code);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.ba .h{padding:12px 18px;border-bottom:1px solid var(--line2);font-size:13px;font-weight:600}
+.ba pre{margin:0;padding:18px;font-size:13px;line-height:1.8;overflow-x:auto}
+</style>
+<section class="wrap" style="padding-block:8px 56px" aria-label="Import example">
+<div class="ba">
+<div><div class="h" style="color:var(--gold)">Your export · jira-export.csv</div>
+<pre><span class="c-c">Issue key,Summary,Step,Expected Result</span>
+QA-2,Change name,Open /account,
+,,<span class="c-s">"Type ""Sam"" in Name"</span>,
+,,Click Save,<span class="c-s">"""Saved"" appears"</span></pre></div>
+<div style="border-color:#1F5A4A"><div class="h" style="color:var(--green)">What testwhisper runs · [QA-2] Change name</div>
+<pre>1. Open /account                 <span class="c-c">// no AI</span>
+2. Type "Sam" in Name            <span class="c-c">// AI, then saved</span>
+3. Click Save                    <span class="c-c">// AI, then saved</span>
+4. Check that "Saved" appears    <span class="c-c">// exact check, no AI</span></pre></div>
+</div>
+</section>
+
+<style>.ico{width:26px;height:26px;stroke:var(--teal);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+<section id="features" class="wrap sec">
+<div class="kicker">Features</div>
+<h2>Everything around a UI test, already set up</h2>
+<p class="lead">A complete Playwright project with a page-object folder, normal tests, AI tests, test case files, GitHub Actions and guardrails. Nothing to research.</p>
+<div class="grid" id="feat"></div>
+</section>
+
+<style>
+.layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;counter-reset:l}
+.layers div{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 18px 64px}
+.layers div::before{counter-increment:l;content:counter(l);position:absolute;left:16px;top:16px;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#14B8A6,#4F46E5);color:#fff;font:700 16px/34px "Space Grotesk",sans-serif;text-align:center}
+.layers b{color:#fff;display:block}.layers span{color:var(--soft);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.tags span{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--code);font-size:14px;color:var(--soft)}
+.tags b{color:#fff}
+</style>
+<section id="healing" class="wrap sec">
+<div class="kicker">Self-healing</div>
+<h2>One renamed button should not break fifty tests</h2>
+<p class="lead">When the page changes, testwhisper finds the new way once and shares the fix with every test. Checks never heal themselves, so the AI cannot hide a real bug, and you review every fix.</p>
+<div class="layers" id="layers"></div>
+<div class="tags" aria-label="How failures are labelled">
+<span><b>🐞 Possible bug</b> · a check failed, or the page showed an error</span>
+<span><b>🔧 Test needs an update</b> · the page changed</span>
+<span><b>🛡️ Blocked by a guardrail</b> · not allowed</span>
+<span><b>🤖 AI problem</b> · the AI service did not answer</span>
+</div>
+</section>
+
+<style>
+.inst{background:var(--card);border:1px solid #263063;border-radius:20px;padding:clamp(24px,4vw,40px);display:flex;flex-wrap:wrap;gap:40px}
+.inst>div{flex:1 1 360px}.inst ol{flex:1 1 480px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:16px}
+.inst li{display:flex;gap:14px}
+.num{flex:none;width:30px;height:30px;border-radius:50%;background:#123A45;color:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px}
+.shell{margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;color:#6EE7B7;overflow-x:auto;white-space:nowrap}
+.inst .note{color:var(--mute);font-size:14px;margin-top:6px}
+</style>
+<section id="install" class="wrap sec">
+<div class="inst">
+<div>
+<div class="kicker">Get started</div>
+<h2 style="font-size:clamp(28px,3.6vw,38px)">Set up in about 5 minutes</h2>
+<p style="color:var(--soft);margin:0 0 24px">Windows, Mac or Linux. In VS Code, open the terminal (Terminal → New Terminal). You don't need a folder first: the setup makes one for you. Already have a Playwright project? Run <code class="c-s">npm init testwhisper@latest -- --add</code> in it: your files are not changed.</p>
+<a class="btn pri" href="https://www.npmjs.com/package/create-testwhisper">See it on npm</a>
+</div>
+<ol>
+<li><span class="num">1</span><div><b>Install Node.js 22.18 or newer</b> from nodejs.org.</div></li>
+<li><span class="num">2</span><div><b>Ollama</b>, the free private AI: the setup offers to install it for you. Or use Groq, OpenAI, Gemini, Claude, OpenRouter or your company's service.<div class="shell">ollama pull llama3.2:3b</div><div class="note">More accurate, if your PC has about 8 GB free: qwen3:8b</div></div></li>
+<li><span class="num">3</span><div><b>Create the project</b>, then choose TypeScript or JavaScript and your AI from a numbered list:<div class="shell">npm init testwhisper@latest</div></div></li>
+<li><span class="num">4</span><div><b>Run your test cases</b> from <code class="c-s">tests/cases/</code>. Not sure how? <code class="c-s">npm run help</code><div class="shell">cd ui-tests &amp;&amp; npm run test:cases</div></div></li>
+</ol>
+</div>
+</section>
+
+<style>
+.two{display:flex;flex-wrap:wrap;gap:20px}.two>div{flex:1 1 440px}
+.cmds{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;align-items:center;font-size:15px}
+.cmds kbd{background:var(--bg);border:1px solid #2E3A66;border-radius:6px;padding:4px 8px;color:var(--ink);font-size:13px;white-space:nowrap}
+.cmds span{color:var(--soft)}
+.tree{margin:0;font-size:13px;line-height:1.85;color:var(--soft);overflow-x:auto}
+.tree b{color:#fff;font-weight:500}
+.safe{background:#0F2A26;border-color:#1F5A4A}.safe ul{margin:0;padding-left:20px;color:#CDEFE3;display:flex;flex-direction:column;gap:8px;font-size:15px}
+@media(max-width:520px){.cmds{grid-template-columns:1fr;gap:4px 0}.cmds span{margin-bottom:8px}}
+</style>
+<section class="wrap" style="padding-block:24px 56px">
+<div class="two">
+<div class="card"><h3 style="margin-top:0">Commands you will use</h3>
+<div class="cmds">
+<kbd>npm run test:cases</kbd><span>Your plain-English test cases</span>
+<kbd>npm run test:generated</kbd><span>The code written from passed tests, without AI</span>
+<kbd>npm run test:ui</kbd><span>Normal Playwright tests, fast and parallel</span>
+<kbd>npm run review</kbd><span>Accept or reject the steps the AI fixed</span>
+<kbd>npm run doctor</kbd><span>Check that everything is ready, and how to fix it</span>
+<kbd>npm run help</kbd><span>"How do I…?" answers from HELP.md</span>
+</div></div>
+<div class="card"><h3 style="margin-top:0">What you get</h3>
+<pre class="tree"><b>ui-tests/</b>
+├─ <b>HELP.md</b>            How do I…? Start here
+├─ <b>tests/cases/</b>       test cases in plain English
+│  └─ _examples/     one sample of every format
+├─ <b>knowledge/</b>         notes that help the AI
+├─ <b>generated/</b>         Playwright code from passed tests
+├─ <b>pages/</b>             page objects
+├─ <b>tests/ui/</b>, <b>tests/ai/</b> tests in code
+├─ ai.config.ts      site, model, guardrails
+└─ .github/workflows CI, ready to run</pre></div>
+</div>
+<div class="card safe" style="margin-top:20px"><h3 style="margin-top:0">Your tests and your data stay yours</h3>
+<ul>
+<li>With Ollama, the AI runs on your own computer. Nothing is sent anywhere.</li>
+<li>Payments and account deletion are always blocked. Orders and forms only when you allow them.</li>
+<li>The AI can type a password from <code>.env</code> but never sees it. A guard keeps secrets out of git.</li>
+<li>Text on a web page is never treated as instructions. No telemetry, no account, no sign-up.</li>
+</ul></div>
+</section>
+
+<style>
+.faq{max-width:900px}.faq h2{text-align:center}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 22px;margin-bottom:12px}
+.faq summary{font-weight:600;color:#fff}.faq summary i{color:var(--teal);font-style:normal;font-size:22px;transition:transform .2s}
+.faq details[open] summary i{transform:rotate(45deg)}.faq details p{margin:10px 0 0;color:var(--soft)}
+</style>
+<section id="faq" class="wrap sec faq">
+<h2>Questions</h2>
+<div id="qa"></div>
+</section>
+
+<section class="wrap" style="padding-block:24px 72px">
+<div style="background:linear-gradient(135deg,#0F3B44,#1A1F4D);border:1px solid #2B5E6B;border-radius:24px;padding:56px 32px;text-align:center">
+<img src="logo.svg" alt="testwhisper logo" width="72" height="72" style="border-radius:18px">
+<h2 style="font-size:clamp(28px,4vw,40px);margin:18px 0 10px">Write your next test in plain English</h2>
+<p style="color:#C9CFE6;margin:0 0 28px">Free, open source, and built by a QA Lead for QA engineers.</p>
+<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+<button class="btn pri copy" type="button" data-copy="npm init testwhisper@latest" style="font-size:16px;border:0">Copy: npm init testwhisper@latest</button>
+<a class="btn sec2" href="mailto:tarasu2008@gmail.com">Send feedback</a>
+</div>
+<p style="color:var(--mute);font-size:14px;margin:16px 0 0">Feedback: tarasu2008@gmail.com</p>
+</div>
+</section>
+
+<section class="legal" aria-label="Privacy and terms">
+<div class="wrap">
+<details class="doc" id="privacy">
+<summary><span><b>Privacy Policy</b><small>Last updated: 10 December 2026</small></span><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div><p>testwhisper and create-testwhisper ("testwhisper") are free npm packages made by Thennarasu Dinamani. This policy explains what happens to your data when you use them and this website.</p>
+<h3>What testwhisper collects</h3>
+<p>Nothing. testwhisper has no telemetry, analytics, accounts or sign-up. It does not send your test cases, code, pages or results to the author.</p>
+<h3>Where your data goes</h3>
+<p>By default the AI is Ollama, running on your own computer, so page details and steps stay on your machine. If you choose a cloud provider (such as Groq, OpenAI, Google Gemini, Anthropic or OpenRouter) or another OpenAI-compatible service, the steps and the page details the AI needs are sent to that provider, under its own privacy policy. Notes in your knowledge folder that match a step are sent with it.</p>
+<h3>Websites and the browser</h3>
+<p>Tests open only the websites in your settings (baseURL and allowed hosts). Saved steps, fixes and generated code are written to your own project folder.</p>
+<h3>Passwords and keys</h3>
+<p>API keys and passwords are read from your .env file. The AI can type a secret into a field without ever seeing its value, and generated code reads it from environment variables. The setup adds .env and .auth to .gitignore, and the guard command checks that no secret can be committed.</p>
+<h3>This website and npm</h3>
+<p>This website does not use cookies or tracking. npm and other sites linked here have their own privacy policies.</p>
+<h3>Changes and contact</h3>
+<p>If this policy changes, the date above changes too. Questions: <a href="mailto:tarasu2008@gmail.com">tarasu2008@gmail.com</a>.</p></div>
+</details>
+<details class="doc" id="terms">
+<summary><span><b>Terms of Use</b><small>Last updated: 10 December 2026</small></span><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div><h3>License</h3>
+<p>testwhisper is free software released under the MIT license. You may use, copy and modify it under that license's terms, which apply in addition to these terms.</p>
+<h3>Review what the AI does</h3>
+<p>Steps, fixes, test results and generated code are produced by an AI model and automated rules. They can be wrong. Review fixes (npx testwhisper review) and generated code before you rely on them. A passed test is not a guarantee that the application works.</p>
+<h3>Only test what you are allowed to</h3>
+<p>Use testwhisper only on websites and applications you own or have permission to test, and follow their terms. Do not use it to overload, attack or scrape services. Prefer test environments and test accounts.</p>
+<h3>Guardrails are a safety net</h3>
+<p>testwhisper blocks payments and account deletion and limits which sites, forms and orders the AI may use, but no guardrail is perfect. You are responsible for the settings you choose, such as allowing forms or orders.</p>
+<h3>Third-party tools</h3>
+<p>Node.js, Playwright, browsers, Ollama, AI models and any AI provider you connect are third-party software and services under their own licenses and terms, including any charges they make.</p>
+<h3>No warranty</h3>
+<p>testwhisper is provided "as is", without warranty of any kind. To the extent the law allows, the author is not liable for any loss or damage arising from its use.</p>
+<h3>Changes and contact</h3>
+<p>These terms may be updated with new versions; the date above shows the latest. Contact: <a href="mailto:tarasu2008@gmail.com">tarasu2008@gmail.com</a>.</p></div>
+</details>
+</div>
+</section>
+
+<footer>
+<div class="wrap foot">
+<span><img src="logo.svg" alt="">© 2026 Thennarasu Dinamani · testwhisper</span>
+<nav aria-label="Footer">
+<a href="https://www.npmjs.com/package/testwhisper">npm: testwhisper</a>
+<a href="https://www.npmjs.com/package/create-testwhisper">npm: create-testwhisper</a>
+<a href="privacy.html">Privacy</a>
+<a href="terms.html">Terms</a>
+<a href="mailto:tarasu2008@gmail.com">tarasu2008@gmail.com</a>
+</nav>
+</div>
+</footer>
+
+<script>
+{
+const icon = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const features = [
+  ['<path d="M4 6h16M4 12h10M4 18h7"/>', 'Plain-English test cases', 'Each heading is a test and each line a step. Front matter sets the site and options for one file.'],
+  ['<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>', 'Every test case format', 'Markdown, text, Gherkin (Background, Scenario Outline), CSV, TSV, Excel and JSON, including Jira, TestRail, Zephyr and Xray exports.'],
+  ['<path d="M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/>', 'Real Playwright code', 'Passed tests are written to generated/ with stable locators: test id, role, label. Passwords stay as process.env.'],
+  ['<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>', 'Runs without AI next time', 'Steps that worked are saved in .testwhisper/ and replayed, so later runs are fast and free. Commit it and the team shares them.'],
+  ['<path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3v6h-6"/>', 'Self-healing in 8 layers', 'Backup locators, popup handling, a stronger fallback model, and one fix shared by every test.'],
+  ['<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', 'Review every fix', 'npx testwhisper review lists what the AI changed. Accept it, or reject it so it is never used again.'],
+  ['<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/>', 'Notes about your app (RAG)', 'Write notes in knowledge/. The AI reads the matching ones before each step: by keywords, or by meaning with Ollama.'],
+  ['<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', 'A review report', 'test-results/testwhisper-review.md groups failures by cause, so 50 failures from one renamed button are one line.'],
+  ['<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'Guardrails', 'Allowed sites only, payments and account deletion always blocked, secrets typed without being seen.'],
+  ['<path d="m4 17 6-6-6-6M12 19h8"/>', 'AI inside normal tests', 'ai(), ai.extract(), ai.observe() and healClick() as Playwright fixtures. Let the AI act and let expect decide.'],
+  ['<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>', 'Any AI model', 'Ollama by default, or Groq, OpenAI, Gemini, Anthropic Claude, OpenRouter and any OpenAI-compatible service.'],
+  ['<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>', 'Help for the whole team', 'HELP.md answers "How do I…?", every folder has a README, and npm run doctor explains how to fix each problem.'],
+];
+document.getElementById('feat').innerHTML = features.map(([d, t, p]) => `<div class="card">${icon(d)}<h3>${t}</h3><p>${p}</p></div>`).join('');
+
+const layers = [
+  ['Backup locators', 'Every element is saved with its test id, role, label and text, so a step can find it another way.'],
+  ['Fix the page', 'Cookie banners and "Got it" popups are closed by themselves, and slow pages are waited for.'],
+  ['Better element details', 'The AI sees names from icons, test ids and labels, not only visible text.'],
+  ['A stronger model', 'When the first model gives up, a fallback model continues the same conversation.'],
+  ['Fix once, use everywhere', 'A fix is saved in heals.json and reused by every test with the same step, without AI.'],
+  ['Bug or change?', 'Each failure is labelled, so you know whether to raise a bug or update the test.'],
+  ['Review list', 'A person accepts or rejects every fix. Rejected fixes are never used again.'],
+  ['Notes about your app', 'RAG from the knowledge/ folder, and fixes become notes for next time.'],
+];
+document.getElementById('layers').innerHTML = layers.map(([t, p]) => `<div><b>${t}</b><span>${p}</span></div>`).join('');
+
+const faq = [
+  ['Is testwhisper free?', 'Yes. Both npm packages are free and open source under the MIT license. Ollama and its models are free too. A cloud AI service you choose may charge you.'],
+  ['Do I need to know how to code?', 'No. Test cases are plain-English files. Code is optional: you can mix AI and Playwright in tests/ai/, and every passed test case is also written as Playwright code.'],
+  ['Does my data leave my computer?', 'Not with the default Ollama setup. If you choose a cloud model, the page details and steps are sent to that provider. Passwords are never sent: the AI types them without seeing them.'],
+  ['Can I use my test cases from Jira, TestRail, Zephyr or Xray?', 'Yes. Export them as CSV, Excel or JSON and put the file in tests/cases/. The columns are found by their names, and "one row per step" exports work.'],
+  ['What happens when a button is renamed?', 'The saved step fails, the AI finds the new button once, and the fix is shared with every test. It is listed for your review, and the generated code is updated.'],
+  ['How do I know if a failure is a real bug?', 'Each failure is labelled: 🐞 possible bug, 🔧 test needs an update, 🛡️ blocked by a guardrail or 🤖 AI problem. Checks are never healed, so a real bug stays a failure.'],
+  ['Which model should I use?', 'llama3.2:3b is small and fast and works on most computers. qwen3:8b is more accurate if you have about 8 GB of free memory. You can add a stronger fallback model for hard steps.'],
+  ['Does it work in CI?', 'Yes. The project comes with a GitHub Actions workflow. Runs need little or no AI once steps are saved, and the generated code runs with no AI at all.'],
+];
+document.getElementById('qa').innerHTML = faq.map(([q, a]) => `<details><summary>${q}<i aria-hidden="true">+</i></summary><p>${a}</p></details>`).join('');
+
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const label = button.textContent;
+    try { await navigator.clipboard.writeText(button.dataset.copy); button.textContent = 'Copied ✓'; }
+    catch { button.textContent = 'Select and copy'; }
+    setTimeout(() => (button.textContent = label), 1800);
+  });
+}
+const openFromHash = () => { const d = location.hash && document.querySelector(location.hash); if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView(); } };
+addEventListener('hashchange', openFromHash); openFromHash();
+}
+</script>
+</body>
+</html>

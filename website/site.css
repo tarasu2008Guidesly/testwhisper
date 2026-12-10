@@ -1,0 +1,47 @@
+/* VOICE: calm, practical, written for QA engineers. Sister site of GhostCoder for QA.
+   IDEA: a test run: plain-English steps on the left, real Playwright results on the right.
+   PICTURE: the hero shows a test case file turning into a passed run and generated code.
+   COLOUR and TYPE: GhostCoder's deep navy, with the testwhisper logo's teal and indigo, green only for "passed". Space Grotesk, Inter, JetBrains Mono.
+   LAYOUT: GhostCoder's sections: hero, facts, how it works, features, healing, install, FAQ, legal, footer. */
+:root{color-scheme:dark;--bg:#0B1020;--bg2:#0D1329;--card:#111833;--code:#0E1530;--line:#232D52;--line2:#1E2748;--ink:#E7EAF6;--soft:#B6BDD8;--mute:#A3ACCB;--teal:#5EEAD4;--teal2:#2DD4BF;--indigo:#A5B4FC;--green:#34D399;--gold:#FCD34D;--violet:#C4B5FD}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--indigo)}a:hover{color:#C7D2FE}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;color:#fff;text-wrap:balance}
+code,pre,kbd,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+.wrap{max-width:1200px;margin:0 auto;padding-inline:24px}
+.sec{padding-block:56px}
+.kicker{color:var(--teal);font-weight:600;font-size:14px}
+.sec h2{font-size:clamp(30px,4vw,42px);line-height:1.15;margin:8px 0 14px}
+.lead{color:var(--soft);margin:0 0 32px;max-width:720px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.card h3{font-size:20px;margin:12px 0 6px}.card p{margin:0;color:var(--soft);font-size:15px}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--min,280px)),1fr))}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:12px 22px;border-radius:12px;font-weight:600;text-decoration:none}
+.btn.pri{background:var(--teal2);color:#042F2E}.btn.pri:hover{background:var(--teal);color:#042F2E}
+.btn.sec2{border:1px solid #2E3A66;background:var(--card);color:var(--ink)}
+.btn:focus-visible,a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.c-k{color:var(--violet)}.c-s{color:#6EE7B7}.c-n{color:var(--gold)}.c-c{color:#8B95B8}
+/* header */
+header.top{position:sticky;top:0;z-index:10;background:rgba(11,16,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line2)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-block:12px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font:700 21px "Space Grotesk",Inter,sans-serif}
+.brand img{width:36px;height:36px;border-radius:9px}.brand b{color:var(--teal)}
+.links{display:flex;align-items:center;gap:20px;flex-wrap:wrap;font-size:15px}
+.links a{color:#C9CFE6;text-decoration:none}.links a.btn{color:#042F2E;min-height:44px;padding:8px 16px}
+/* legal + footer */
+.legal{border-top:1px solid var(--line2);background:var(--bg2)}
+.legal .wrap{max-width:900px;padding-block:56px;display:flex;flex-direction:column;gap:16px;font-size:15px;color:var(--soft)}
+details.doc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 24px}
+details summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px}
+details summary::-webkit-details-marker{display:none}
+.doc summary b{display:block;font:700 24px "Space Grotesk",Inter,sans-serif;color:#fff}.doc summary small{color:#8B95B8;font-size:14px}
+.chev{transition:transform .2s;flex:none}details[open] .chev{transform:rotate(180deg)}
+.doc h3{font-size:17px;color:var(--ink);margin:20px 0 6px;font-family:Inter,sans-serif}.doc p,.doc li{margin:0 0 10px}
+footer{border-top:1px solid var(--line2)}
+.foot{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding-block:28px;font-size:14px;color:var(--mute)}
+.foot img{width:26px;height:26px;border-radius:7px;vertical-align:middle;margin-right:8px}
+.foot nav{display:flex;gap:20px;flex-wrap:wrap}.foot nav a{color:#C9CFE6;text-decoration:none}
+@media (max-width:700px){.links a:not(.btn){display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#CCFBF1"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- speech bubble: the plain-English test case -->
+  <path d="M152 112h208c33 0 60 27 60 60v128c0 33-27 60-60 60H232l-66 54c-8 7-20 1-20-9v-46c-30-4-54-29-54-59V172c0-33 27-60 60-60z" fill="url(#bubble)"/>
+  <!-- steps -->
+  <path d="M164 186h176" stroke="#134E4A" stroke-width="22" stroke-linecap="round"/>
+  <path d="M164 238h120" stroke="#134E4A" stroke-width="22" stroke-linecap="round"/>
+  <!-- whisper wave -->
+  <path d="M164 292c14-18 28-18 42 0s28 18 42 0 28-18 42 0" fill="none" stroke="#0D9488" stroke-width="18" stroke-linecap="round"/>
+  <!-- passed badge -->
+  <circle cx="386" cy="386" r="76" fill="#10B981" stroke="#FFFFFF" stroke-width="14"/>
+  <path d="M352 388l24 24 46-50" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -142,7 +142,8 @@ test('a test case runs, writes Playwright code, and then runs without AI', async
   const body = code.slice(code.indexOf('async ({ page }) => {') + 21, code.lastIndexOf('});'));
   await page.goto('about:blank');
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-  await new AsyncFunction('page', 'expect', 'path', 'pathToFileURL', '__dirname', body)(page, expect, path, pathToFileURL, path.dirname(generated));
+  const projectFile = (file: string) => pathToFileURL(path.join(dir, file)).href;
+  await new AsyncFunction('page', 'expect', 'projectFile', body)(page, expect, projectFile);
   // No path of this computer is written in the code
   expect(code).not.toContain('file://');
 
@@ -248,4 +249,103 @@ test('the reporter groups 3 failures from one cause into one line', () => {
   const review = fs.readFileSync(path.join(dir, 'test-results/testwhisper-review.md'), 'utf8');
   expect(review).toContain('**Click Continue** on `/form` (3 failures)');
   expect(review).toContain('Tests: one; two; three');
+});
+
+test.describe('test data: one run per row', () => {
+  const write = (name: string, text: string) => {
+    const file = test.info().outputPath(name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  };
+
+  test('an Examples table under a test case', () => {
+    const file = write('cases/login.md', '# Log in as <user>\n1. Type "<user>" in Username\n2. Check that "Welcome, {user}" appears\n\n| user |\n|------|\n| demo |\n| admin |\n');
+    expect(loadCases(file).map(({ title, steps, row }) => ({ title, steps, row }))).toEqual([
+      { title: 'Log in as demo', steps: ['Type "demo" in Username', 'Check that "Welcome, demo" appears'], row: { user: 'demo' } },
+      { title: 'Log in as admin', steps: ['Type "admin" in Username', 'Check that "Welcome, admin" appears'], row: { user: 'admin' } },
+    ]);
+  });
+
+  test('a data file next to the test case, as CSV or JSON', () => {
+    write('cases/users.csv', 'name,city\nSam,Chennai\nAna,Pune\n');
+    write('cases/users.json', JSON.stringify([{ name: 'Lee', city: 'Delhi' }]));
+    const csv = write('cases/a.md', '# Search\nData: users.csv\nType "<city>" in Search\n');
+    const json = write('cases/b.md', '# Search\nData: users.json\nType "<city>" in Search\n');
+    expect(loadCases(csv).map((c) => [c.title, c.steps[0]])).toEqual([['Search (Sam)', 'Type "Chennai" in Search'], ['Search (Ana)', 'Type "Pune" in Search']]);
+    expect(loadCases(json).map((c) => c.steps[0])).toEqual(['Type "Delhi" in Search']);
+  });
+
+  test('a Data column in an exported CSV', () => {
+    write('cases/rows.csv', 'name\nSam\nAna\n');
+    const file = write('cases/export.csv', 'ID,Title,Steps,Data\nTC-1,Greet <name>,Type "<name>" in Name,rows.csv\n');
+    expect(loadCases(file).map((c) => c.title)).toEqual(['[TC-1] Greet Sam', '[TC-1] Greet Ana']);
+  });
+
+  test('a missing data file says which file', () => {
+    const file = write('cases/c.md', '# Search\nData: nope.csv\nClick Search\n');
+    expect(() => loadCases(file)).toThrow(/nope\.csv/);
+  });
+});
+
+test('a slow page is tried again before healing, without AI', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { dir, cases } = project(BOOKING);
+  const form = path.join(dir, 'form.html');
+  const original = fs.readFileSync(form, 'utf8');
+  const testCase = { ...cases[0], steps: ['Open the form', 'Click Continue'], settings: { ...cases[0].settings } };
+  await runWithAi(page, dir, testCase, [['clickElement', { label: 'Continue' }], DONE]);
+
+  // The button now shows up only after 10 seconds: longer than the first try waits (about 8)
+  fs.writeFileSync(form, original.replace('<button>Continue</button>', '<span id="slot"></span><script>setTimeout(() => (document.getElementById("slot").outerHTML = "<button>Continue</button>"), 10000)</script>'));
+  await page.goto('about:blank');
+  const run = await runWithAi(page, dir, testCase, [AI_DOWN]);
+  expect(run.requests).toHaveLength(0);
+  const stats = JSON.parse(run.annotations.find((a) => a.type === 'testwhisper-stats')!.description!);
+  expect(stats).toEqual({ lines: 2, withoutAi: 2, aiCalls: 0, retried: 1 });
+});
+
+test('a failure keeps a screenshot and the steps for a bug report', async ({ page }) => {
+  const { dir, cases } = project(BOOKING.replace('Check that "Thank you, Sam Lee" appears', 'Check that "Order number" appears'));
+  const error = await runWithAi(page, dir, cases[0], [['typeText', { field: 'Full Name', text: 'Sam Lee' }], DONE, ['clickElement', { label: 'Continue' }], DONE]).catch((e) => e);
+  expect(error.message).toContain('🐞 Possible bug');
+  const shots = fs.readdirSync(path.join(dir, 'test-results/testwhisper'));
+  expect(shots.length).toBe(1);
+  expect(shots[0]).toMatch(/\.png$/);
+});
+
+test('the reporter finds flaky tests, counts AI use and writes Jira bugs', () => {
+  const dir = test.info().outputPath('report2');
+  const reporter = new TestwhisperReporter();
+  reporter.onBegin({ configFile: path.join(dir, 'playwright.config.ts'), rootDir: dir, projects: [] } as any);
+  const bug = { kind: 'possible-bug', step: 'Check that "Saved" appears', page: '/account', reason: 'The text "Saved" is not on the page.', file: 'tests/cases/a.md', test: 'Change name', steps: ['Open /account', 'Click Save', 'Check that "Saved" appears'], expected: ['Check that "Saved" appears'], screenshot: 'test-results/testwhisper/a.png', row: { name: 'Sam' } };
+  const stats = (s: object) => ({ type: 'testwhisper-stats', description: JSON.stringify(s) });
+  const end = (name: string, retry: number, status: string, annotations: object[]) =>
+    reporter.onTestEnd({ titlePath: () => ['', 'ai', name], retries: 1, annotations: [] } as any, { retry, status, annotations } as any);
+  end('Change name', 0, 'failed', [{ type: 'testwhisper-problem', description: JSON.stringify(bug) }, stats({ lines: 3, withoutAi: 1, aiCalls: 2, retried: 0 })]);
+  end('Change name', 1, 'failed', [{ type: 'testwhisper-problem', description: JSON.stringify(bug) }, stats({ lines: 3, withoutAi: 3, aiCalls: 0, retried: 0 })]);
+  end('Slow page', 0, 'failed', [{ type: 'testwhisper-problem', description: JSON.stringify({ ...bug, test: 'Slow page', step: 'Click Next' }) }, stats({ lines: 2, withoutAi: 2, aiCalls: 0, retried: 0 })]);
+  end('Slow page', 1, 'passed', [stats({ lines: 2, withoutAi: 2, aiCalls: 0, retried: 1 })]);
+  const log = console.log;
+  const printed: string[] = [];
+  console.log = (text: string) => printed.push(text);
+  try {
+    reporter.onEnd();
+  } finally {
+    console.log = log;
+  }
+  const out = printed.join('\n');
+  expect(out).toContain('🌀 Flaky: 1 test(s)');
+  expect(out).toContain('🤖 AI calls: 2 · 8 of 10 steps needed no AI (80%) · 1 slow step(s) passed on a second try');
+  expect(out).toContain('📋 1 bug report(s) ready for Jira');
+  const review = fs.readFileSync(path.join(dir, 'test-results/testwhisper-review.md'), 'utf8');
+  expect(review).toContain('![page when it failed](testwhisper/a.png)');
+  // The flaky test's first failure is not counted as a bug
+  expect(review).not.toContain('Click Next');
+  const bugs = fs.readFileSync(path.join(dir, 'test-results/testwhisper-bugs.md'), 'utf8');
+  expect(bugs).toContain('Steps to reproduce:\n1. Open /account\n2. Click Save\n3. Check that "Saved" appears');
+  expect(bugs).toContain('Test data: name = Sam');
+  const csv = fs.readFileSync(path.join(dir, 'test-results/testwhisper-bugs.csv'), 'utf8');
+  expect(csv.split('\n')[0]).toBe('Summary,Description,Issue Type,Labels');
+  expect(csv).toContain('"Change name: Check that ""Saved"" appears"');
 });

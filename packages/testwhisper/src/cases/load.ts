@@ -16,6 +16,12 @@ export type TestCase = {
   /** Settings for this file, from front matter (--- baseURL: ... ---) */
   settings: Record<string, string | boolean | number>;
   file: string;
+  /** The row of test data this test runs with */
+  row?: Record<string, string>;
+  /** Test data before it is expanded into one test per row */
+  data?: Record<string, string>[];
+  dataFile?: string;
+  table?: string[][];
 };
 
 export const CASE_EXTENSIONS = ['.md', '.txt', '.feature', '.csv', '.tsv', '.xlsx', '.json'];
@@ -33,6 +39,10 @@ export function findCaseFiles(folder: string): string[] {
 }
 
 export function loadCases(file: string): TestCase[] {
+  return withData(readCases(file));
+}
+
+function readCases(file: string): TestCase[] {
   const extension = path.extname(file).toLowerCase();
   if (extension === '.xlsx') return fromTable(readXlsx(file), file);
   const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
@@ -40,6 +50,60 @@ export function loadCases(file: string): TestCase[] {
   if (extension === '.csv' || extension === '.tsv') return fromTable(parseDelimited(text, extension === '.tsv' ? '\t' : guessDelimiter(text)), file);
   if (extension === '.json') return fromJson(text, file);
   return fromText(text, file);
+}
+
+// ---------------------------------------------------------------- test data: one run per row
+
+const DATA_FILE = /\.(csv|tsv|xlsx|json)$/i;
+
+/** Rows of a data file as objects: the first row is the header. JSON is an array of objects. */
+export function readDataFile(file: string): Record<string, string>[] {
+  if (!fs.existsSync(file)) throw new Error(`The test data file ${file} does not exist.`);
+  const extension = path.extname(file).toLowerCase();
+  if (extension === '.json') {
+    const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(value)) throw new Error(`${path.basename(file)} must be a list: [{ "name": "Sam" }, ...]`);
+    return value.map((row) => Object.fromEntries(Object.entries(row).map(([key, cell]) => [key, String(cell)])));
+  }
+  if (extension === '.xlsx') return tableToRows(readXlsx(file));
+  const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
+  return tableToRows(parseDelimited(text, extension === '.tsv' ? '\t' : guessDelimiter(text)));
+}
+
+function tableToRows(rows: string[][]): Record<string, string>[] {
+  const [header = [], ...body] = rows.filter((row) => row.some((cell) => cell?.trim()));
+  return body.map((row) => Object.fromEntries(header.map((name, index) => [name.trim(), (row[index] ?? '').trim()])));
+}
+
+/** "| name | trip |" lines of an Examples table. A separator line gives an empty list. */
+export function pipeRow(line: string): string[] | null {
+  if (!/^\|.*\|$/.test(line)) return null;
+  const cells = line.slice(1, -1).split('|').map((cell) => cell.trim());
+  return cells.every((cell) => /^:?-{2,}:?$/.test(cell)) ? [] : cells;
+}
+
+/** Fills <name> and {name} with the row's values */
+const fillRow = (text: string, row: Record<string, string>) =>
+  text.replace(/<([^<>]+)>|\{([^{}]+)\}/g, (match, a, b) => row[(a ?? b).trim()] ?? match);
+
+/** A test case with test data becomes one test per row */
+function withData(cases: TestCase[]): TestCase[] {
+  return cases.flatMap((testCase) => {
+    let rows = testCase.data;
+    const fileSetting = testCase.settings.data;
+    const dataFile = testCase.dataFile ?? (typeof fileSetting === 'string' && DATA_FILE.test(fileSetting) ? fileSetting : undefined);
+    if (!rows && dataFile) {
+      const nearCase = path.resolve(path.dirname(testCase.file), dataFile);
+      rows = readDataFile(fs.existsSync(nearCase) ? nearCase : path.resolve(dataFile));
+    }
+    const { data, dataFile: _file, table, ...rest } = testCase;
+    if (!rows?.length) return [rest];
+    return rows.map((row, index) => {
+      const filled = fillRow(testCase.title, row);
+      const label = Object.values(row).find(Boolean) ?? `row ${index + 1}`;
+      return { ...rest, title: filled === testCase.title ? `${testCase.title} (${label})` : filled, steps: testCase.steps.map((step) => fillRow(step, row)), row };
+    });
+  });
 }
 
 // ---------------------------------------------------------------- shared helpers
@@ -101,11 +165,26 @@ export function fromText(text: string, file: string): TestCase[] {
       continue;
     }
     if (!current) continue;
+    // Test data: "Data: users.csv", or an Examples table of | name | trip | lines
+    const dataLine = line.match(/^(test\s*)?data\s*:\s*(\S+\.(csv|tsv|xlsx|json))$/i);
+    if (dataLine) {
+      current.dataFile = dataLine[2];
+      continue;
+    }
+    const cells = pipeRow(line);
+    if (cells) {
+      if (cells.length) (current.table ??= []).push(cells);
+      continue;
+    }
     // A label line such as "Steps:" or "Preconditions:" alone is not a step
     if (/^[\w\s]{1,30}:$/.test(line)) continue;
     const expected = line.match(/^expected(\s+results?)?\s*[:-]\s*(.+)$/i);
     if (/^preconditions?\s*[:-]/i.test(line) || /^notes?\s*[:-]/i.test(line)) continue;
     current.steps.push(expected ? expectedToStep(expected[2]) : cleanStep(line));
+  }
+  for (const testCase of cases) {
+    if (testCase.table) testCase.data = tableToRows(testCase.table);
+    delete testCase.table;
   }
   return cases.filter((testCase) => testCase.steps.length);
 }
@@ -193,6 +272,7 @@ const COLUMNS = {
   steps: /^(steps?|test ?steps?|actions?|step ?(description|action)|test ?script|description)$/,
   expected: /^(expected|expected ?results?|expected ?outputs?|expected ?behaviou?r)$/,
   tags: /^(tags?|labels?|components?)$/,
+  data: /^(data|test ?data|data ?file)$/,
 };
 
 export function fromTable(rows: string[][], file: string): TestCase[] {
@@ -206,6 +286,7 @@ export function fromTable(rows: string[][], file: string): TestCase[] {
     steps: column(COLUMNS.steps),
     expected: column(COLUMNS.expected),
     tags: column(COLUMNS.tags),
+    data: column(COLUMNS.data),
   };
   // "Description" counts as steps only if there is no better column
   if (at.title === at.steps) at.title = -1;
@@ -226,6 +307,7 @@ export function fromTable(rows: string[][], file: string): TestCase[] {
       current = { title: [id && `[${id}]`, title || `Row ${cases.length + 1}`, ...tags].filter(Boolean).join(' '), steps: [], settings: {}, file };
       cases.push(current);
     }
+    if (DATA_FILE.test(cell(at.data))) current.dataFile = cell(at.data);
     current.steps.push(...splitSteps(cell(at.steps)), ...splitSteps(cell(at.expected)).map(expectedToStep));
   }
   return cases.filter((testCase) => testCase.steps.length);

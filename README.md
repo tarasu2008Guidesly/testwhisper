@@ -53,6 +53,10 @@ It asks a few questions, installs everything, and checks that it works. You need
   6. a failure says if it looks like a **bug** or a **page change**;
   7. a review list of every fix (`npx testwhisper review`);
   8. **notes about your application** (RAG) from the `knowledge/` folder, found by keywords, or by meaning with a local Ollama model.
+- **Test data**: write `<name>` in the steps and add a table, or `Data: users.csv` (or Excel, JSON). One run per row.
+- **Jira-ready bugs**: each possible bug is written with steps, expected and actual results and a screenshot, as text and as a CSV for Jira's import.
+- **Flaky tests** are told apart from bugs, a slow page is tried again before any AI, and each run says how many steps needed no AI.
+- **Add it to the project you already have**: `npm init testwhisper@latest -- --add` puts it in its own folder and changes none of your files.
 - **A review report**: `test-results/testwhisper-review.md` groups failures, so 50 failures from one renamed button are one line.
 - **Help for the whole team**: `HELP.md` answers "How do I…?", every folder has a `README.md`, and `npm run help` lists the questions.
 - **13 browser tools** for the AI: open, look around, click, type, select, tick, hover, press a key, scroll, go back, wait for text, read text, take a screenshot. You can add your own.

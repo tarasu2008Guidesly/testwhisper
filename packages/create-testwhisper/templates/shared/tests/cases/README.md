@@ -25,6 +25,25 @@ Run them: `npm run test:cases`
 For tables (CSV, TSV, Excel) the columns are found by their names: **Title / Summary / Name**, **Steps / Action**, **Expected Result**, **ID / Key**, **Labels / Tags**.
 A row with no title continues the test case above it, so "one row per step" exports work.
 
+## Test data: one run per row
+
+Write `<name>` (or `{name}`) in the steps, and add a table under the test case. It runs once per row:
+
+```
+# Log in as <user>
+1. Type "<user>" in Username
+2. Click "Sign in"
+3. Check that "Welcome, <user>" appears
+
+| user  |
+|-------|
+| demo  |
+| admin |
+```
+
+Or keep the data in a file: write `Data: users.csv` (or `.xlsx`, `.json`) under the test case.
+In a CSV or Excel test case file, put the data file's name in a **Data** column.
+
 ## Settings for one file
 
 Put them at the top of a `.md` or `.txt` file:

@@ -36,11 +36,15 @@ Formats: `.md`, `.txt`, `.feature`, `.csv`, `.tsv`, `.xlsx`, `.json`. Files and 
 - A passed test is written as Playwright code to `generated/`.
 - Settings for one file, at the top of `.md` and `.txt`: `baseURL`, `allowFormSubmit`, `allowOrders`, `tags`.
 
+Test data: write `<name>` (or `{name}`) in the steps and a `| name |` table under the test case, or `Data: users.csv` (also `.xlsx`, `.json`). In a CSV or Excel test case file, a **Data** column. The test runs once per row.
+
 Add the reporter to group failures and list fixes in `test-results/testwhisper-review.md`:
 
 ```ts
 reporter: [['list'], ['testwhisper/reporter']],
 ```
+
+The reporter also lists flaky tests (failed, then passed on retry), shows a screenshot for each failure, prints how many steps needed no AI, and writes each possible bug as `test-results/testwhisper-bugs.md` and `testwhisper-bugs.csv` for Jira.
 
 ## Settings: `ai.config.ts`, `.js` or `.json`
 

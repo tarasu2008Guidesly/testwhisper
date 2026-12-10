@@ -20,3 +20,16 @@ Expected: "Thank you, Sam Lee! Trip: City tour" appears
 - Choose Expert
 - Click Continue
 - Check that "Trip: Boat trip" appears
+
+# Book <trip> for <name>
+<!-- Runs once for each row of the table, with its values in place of <name> and <trip>. -->
+- Open the form
+- Type "<name>" in Full Name
+- Choose "<trip>" in Trip
+- Click Continue
+- Check that "Thank you, <name>! Trip: <trip>" appears
+
+| name     | trip      |
+|----------|-----------|
+| Mia Chen | City tour |
+| Raj Iyer | Boat trip |

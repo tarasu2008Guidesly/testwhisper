@@ -25,7 +25,11 @@ export type AiResult = {
   replayed?: boolean;
 };
 
+/** Counted across instructions by the test case runner, for the summary line */
+export type RunStats = { aiCalls: number; retried: number };
+
 export type RunOptions = Omit<ToolContext, 'onTarget'> & {
+  stats?: RunStats;
   // Folder for saved steps and fixes (used when config.saveSteps is on)
   savedStepsDir?: string;
   // Name for the saved steps. Default: the instruction itself
@@ -103,6 +107,17 @@ export async function runInstruction(instruction: string, options: RunOptions): 
     if (stop) return fail(stop, !!blocked);
     if (ok(steps.at(-1))) continue;
 
+    // A slow page is not a changed page: wait, and try the same step once more before healing
+    await frame.page().waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
+    await frame.page().waitForTimeout(1000);
+    steps.pop();
+    const again = await doStep(tool, savedTarget ? { ...args, [TARGET_ARG]: savedTarget } : args);
+    if (again) return fail(again, !!blocked);
+    if (ok(steps.at(-1))) {
+      if (options.stats) options.stats.retried++;
+      continue;
+    }
+
     const known = findHeal(savedStepsDir, page, tool, args);
     if (known && known.status !== 'rejected') {
       console.log(`🩹 Using a known fix: ${tool} → ${JSON.stringify(known.to)}`);
@@ -145,6 +160,7 @@ export async function runInstruction(instruction: string, options: RunOptions): 
     }
     let reply;
     try {
+      if (options.stats) options.stats.aiCalls++;
       reply = await askModel(config, messages, tools);
     } catch (error) {
       if (error instanceof AiServiceError && tryFallback(error.message)) continue;

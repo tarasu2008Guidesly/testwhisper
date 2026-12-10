@@ -15,6 +15,7 @@ Run `npm run doctor`. It checks Node.js, Playwright, the AI model, the notes and
 |---|---|
 | `npm run test:cases` | Your plain-English test cases in `tests/cases/` |
 | `npm run test:generated` | The Playwright code written from passed test cases. No AI |
+| `npm run test:failed` | Only the tests that failed in the last run |
 | `npm run test:ui` | Normal Playwright tests in `tests/ui/`. No AI |
 | `npm run test:ai` | Everything in `tests/ai/`, test cases included |
 | `npm run report` | Opens the last report in the browser |
@@ -53,6 +54,9 @@ See `tests/cases/_examples/` for one sample of each format.
 ### How do I use Cucumber / Gherkin (.feature) files?
 Put them in `tests/cases/`. Background, tags, Scenario Outline and Examples work. Given/When/Then are read as plain steps.
 
+### How do I run one test case with many rows of data?
+Write `<name>` in the steps and add a table under the test case, with one column per value. It runs once per row. Or write `Data: users.csv` (or `.xlsx`, `.json`) to use a file. See `tests/cases/README.md`.
+
 ### How do I type a password?
 Add it to `.env` (for example `TEST_PASSWORD=...`) and to `secrets` in `ai.config`. Then write: `Type the secret TEST_PASSWORD in Password`. The AI never sees the value.
 
@@ -87,6 +91,18 @@ The same cause is listed once, even if 50 tests failed because of it.
 ### A button was renamed. Do I need to fix every test?
 No. The AI finds the new button once, and the fix is saved in `.testwhisper/heals.json`. Other tests use it without AI.
 Check the fixes with `npm run review`: **accept** if it is the same button, **reject** if the AI picked the wrong one.
+
+### How do I run only the tests that failed?
+`npm run test:failed`. It runs again only what failed last time. Passed steps are repeated without AI anyway, so a full run is also quick.
+
+### What does 🌀 flaky mean?
+The test failed, then passed on a retry with nothing changed. It is not a bug and not a page change: usually a slow page or a timing problem. On GitHub Actions each failed test is tried once more, so flaky tests are found there.
+
+### How do I raise a Jira bug from a failure?
+Open `test-results/testwhisper-bugs.md`: each 🐞 possible bug is written as a bug with steps, expected and actual result, and a screenshot path. Copy it into Jira, or import `testwhisper-bugs.csv` (Jira: **Issues → Import issues from CSV**). Check it is a real bug first.
+
+### How much did the AI do in this run?
+The last lines of a run say how many AI calls were made, and how many steps needed no AI. It is also at the top of `test-results/testwhisper-review.md`.
 
 ### How do I see what the AI did?
 Run `npm run report`, open the test, and look at the steps and the **AI steps** attachment. The Playwright code it wrote is in `generated/`.

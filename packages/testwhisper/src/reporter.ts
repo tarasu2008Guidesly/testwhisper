@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
-import type { Problem } from './cases/runner';
+import type { Problem, Stats } from './cases/runner';
 import type { Heal } from './heals';
 
 /**
@@ -15,15 +15,23 @@ const KINDS: Record<Problem['kind'], { title: string; todo: string }> = {
   'possible-bug': { title: '🐞 Possible bugs', todo: 'Check the application. A check failed or the page showed an error. Raise a bug if it is wrong.' },
   'needs-update': { title: '🔧 Tests that need an update', todo: 'The page changed and the AI could not find the way. Update the step in the test case file.' },
   blocked: { title: '🛡️ Blocked by a guardrail', todo: 'The step asked for something not allowed (a site, a payment, a form). Allow it in ai.config or the file settings, if it is safe.' },
-  'ai-problem': { title: '🤖 AI problems', todo: 'The AI service did not answer. Run: npx testwhisper doctor' },
+  'ai-problem': { title: '🤖 AI problems', todo: 'The AI service did not answer. Run: npm run doctor (or npm run tw:doctor in a project testwhisper was added to)' },
 };
 
 export default class TestwhisperReporter implements Reporter {
   private problems = new Map<string, Found>();
   private heals = new Map<string, Heal & { tests: string[] }>();
   private generated: string[] = [];
+  private flaky: string[] = [];
+  private stats: Stats = { lines: 0, withoutAi: 0, aiCalls: 0, retried: 0 };
   private outputDir = 'test-results';
   private rootDir = process.cwd();
+
+  /** Added to an existing project, the commands are "npm run tw:…" (run from that project's folder) */
+  private command(name: 'review' | 'doctor' | 'test:generated') {
+    if (fs.existsSync(path.join(this.rootDir, 'package.json'))) return name.startsWith('test:') ? `npm run ${name}` : `npx testwhisper ${name}`;
+    return `npm run tw:${name.replace('test:', '')}`;
+  }
 
   onBegin(config: FullConfig) {
     this.rootDir = config.configFile ? path.dirname(config.configFile) : config.rootDir;
@@ -31,15 +39,21 @@ export default class TestwhisperReporter implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
+    const name = test.titlePath().slice(2).join(' › ');
+    // AI use counts for every try: each AI call was made
+    const find = (list?: { type: string; description?: string }[]) => list?.find((a) => a.type === 'testwhisper-stats')?.description;
+    const stats = find(result.annotations) ?? find(test.annotations);
+    if (stats) for (const [key, value] of Object.entries(JSON.parse(stats) as Stats)) this.stats[key as keyof Stats] += value;
     // Only the last try counts, so a test that passed on retry is not listed as a problem
     if (result.retry < test.retries && result.status !== 'passed' && result.status !== 'skipped') return;
-    const name = test.titlePath().slice(2).join(' › ');
+    // Failed, then passed with nothing changed: flaky, not a bug and not a page change
+    if (result.status === 'passed' && result.retry > 0) this.flaky.push(name);
     // New Playwright versions keep annotations on the result and the test: each is read once
     const seen = new Set<string>();
     for (const { type, description } of [...(result.annotations ?? []), ...test.annotations]) {
       if (!description || seen.has(type + description)) continue;
       seen.add(type + description);
-      if (type === 'testwhisper-problem') {
+      if (type === 'testwhisper-problem' && result.status !== 'passed') {
         const problem: Problem = JSON.parse(description);
         // Grouped by what failed and where, not by the test, so one cause is one line
         const key = `${problem.kind}|${problem.page}|${problem.reason.replace(/\d+/g, '#').slice(0, 120)}`;
@@ -60,7 +74,7 @@ export default class TestwhisperReporter implements Reporter {
   }
 
   onEnd() {
-    if (!this.problems.size && !this.heals.size && !this.generated.length) return;
+    if (!this.problems.size && !this.heals.size && !this.generated.length && !this.flaky.length && !this.stats.lines) return;
     const lines: string[] = ['# testwhisper review', '', `Run: ${new Date().toLocaleString()}`, ''];
     const print: string[] = ['', '── testwhisper ──'];
 
@@ -72,13 +86,20 @@ export default class TestwhisperReporter implements Reporter {
       lines.push(`## ${KINDS[kind].title}`, '', `_${KINDS[kind].todo}_`, '');
       for (const p of group) {
         lines.push(`- **${p.step}** on \`${p.page}\` (${p.count} failure${p.count > 1 ? 's' : ''})`, `  - ${p.reason.replace(/\n/g, ' ')}`, `  - File: \`${p.file}\``, `  - Tests: ${p.tests.join('; ')}`);
+        // The review file is in test-results/, next to the screenshots
+        if (p.screenshot) lines.push(`  - Screenshot: ![page when it failed](${p.screenshot.replace(/^test-results\//, '')})`);
       }
       lines.push('');
     }
 
+    if (this.flaky.length) {
+      print.push(`🌀 Flaky: ${this.flaky.length} test(s) failed, then passed on retry with nothing changed`);
+      lines.push('## 🌀 Flaky tests', '', '_They failed, then passed on retry with nothing changed. Not a bug and not a page change: often a slow page or a timing problem. Fix them so the results can be trusted._', '', ...this.flaky.map((name) => `- ${name}`), '');
+    }
+
     if (this.heals.size) {
-      print.push(`🩹 Healed: ${this.heals.size} step(s) changed by the AI. Review: npx testwhisper review`);
-      lines.push('## 🩹 Healed steps', '', '_The page changed and the AI found the new way. The fix is used from now on. Accept or reject it with: npx testwhisper review_', '');
+      print.push(`🩹 Healed: ${this.heals.size} step(s) changed by the AI. Review: ${this.command('review')}`);
+      lines.push('## 🩹 Healed steps', '', `_The page changed and the AI found the new way. The fix is used from now on. Accept or reject it with: ${this.command('review')}_`, '');
       for (const h of this.heals.values()) {
         lines.push(`- \`${h.page}\` ${h.tool}: ${JSON.stringify(h.from)} → ${JSON.stringify(h.to)}`, `  - Tests: ${h.tests.join('; ')}`);
       }
@@ -86,8 +107,22 @@ export default class TestwhisperReporter implements Reporter {
     }
 
     if (this.generated.length) {
-      print.push(`📝 Playwright code written for ${this.generated.length} passed test(s) in generated/. Run it: npm run test:generated`);
+      print.push(`📝 Playwright code written for ${this.generated.length} passed test(s) in generated/. Run it: ${this.command('test:generated')}`);
       lines.push('## 📝 Generated Playwright code', '', ...this.generated.map((file) => `- \`${file}\``), '');
+    }
+
+    const bugs = [...this.problems.values()].filter((p) => p.kind === 'possible-bug');
+    if (bugs.length) {
+      const bugFile = this.writeBugs(bugs);
+      print.push(`📋 ${bugs.length} bug report(s) ready for Jira: ${path.relative(process.cwd(), bugFile) || bugFile}`);
+      lines.push('## 📋 Ready for Jira', '', `_Each possible bug is written as a Jira bug in \`testwhisper-bugs.md\` (copy and paste) and \`testwhisper-bugs.csv\` (Jira: Issues → Import issues from CSV). Check it is a real bug first._`, '');
+    }
+
+    const { lines: total, withoutAi, aiCalls, retried } = this.stats;
+    if (total) {
+      const usage = `🤖 AI calls: ${aiCalls} · ${withoutAi} of ${total} steps needed no AI (${Math.round((withoutAi / total) * 100)}%)${retried ? ` · ${retried} slow step(s) passed on a second try` : ''}`;
+      print.push(usage);
+      lines.splice(3, 0, usage, '');
     }
 
     const file = path.join(this.rootDir, 'test-results', 'testwhisper-review.md');
@@ -95,6 +130,44 @@ export default class TestwhisperReporter implements Reporter {
     fs.writeFileSync(file, lines.join('\n'));
     print.push(`Full list: ${path.relative(process.cwd(), file) || file}`);
     console.log(print.join('\n'));
+  }
+
+  /** Bug reports a person can paste into Jira, or import as CSV */
+  private writeBugs(bugs: Found[]): string {
+    const dir = path.join(this.rootDir, 'test-results');
+    fs.mkdirSync(dir, { recursive: true });
+    const report = (p: Found) => {
+      const data = p.row ? Object.entries(p.row).map(([key, value]) => `${key} = ${value}`).join(', ') : '';
+      return {
+        summary: `${p.test}: ${p.step}`.replace(/\s+/g, ' ').slice(0, 250),
+        description: [
+          `Page: ${p.url ?? p.page}`,
+          data ? `Test data: ${data}` : undefined,
+          '',
+          'Steps to reproduce:',
+          ...p.steps.map((step, index) => `${index + 1}. ${step}`),
+          '',
+          'Expected result:',
+          ...(p.expected.length ? p.expected : [p.step]).map((check) => `- ${check}`),
+          '',
+          'Actual result:',
+          p.reason.replace(/\n/g, ' '),
+          '',
+          `Seen in ${p.count} test run(s): ${p.tests.join('; ')}`,
+          `Test case file: ${p.file}`,
+          p.screenshot ? `Screenshot: ${p.screenshot} (attach it to the bug)` : undefined,
+        ]
+          .filter((line): line is string => typeof line === 'string')
+          .join('\n'),
+      };
+    };
+    const reports = bugs.map(report);
+    fs.writeFileSync(path.join(dir, 'testwhisper-bugs.md'), ['# Bug reports for Jira', '', '_Made by testwhisper from possible bugs. Check each one before you raise it._', '', ...reports.map((r) => `## ${r.summary}\n\n${r.description}\n`)].join('\n'));
+    const cell = (text: string) => `"${text.replace(/"/g, '""')}"`;
+    const csv = ['Summary,Description,Issue Type,Labels', ...reports.map((r) => [r.summary, r.description, 'Bug', 'testwhisper'].map(cell).join(','))].join('\n');
+    const file = path.join(dir, 'testwhisper-bugs.csv');
+    fs.writeFileSync(file, csv + '\n');
+    return file;
   }
 
   printsToStdio() {

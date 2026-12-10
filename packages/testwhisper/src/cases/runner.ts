@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -24,7 +25,20 @@ export type Problem = {
   reason: string;
   file: string;
   test: string;
+  /** The full address, for a bug report */
+  url?: string;
+  /** The steps up to the one that failed, for a bug report */
+  steps: string[];
+  /** The checks of the test case: what should happen */
+  expected: string[];
+  /** Screenshot of the page when it failed, from the project folder */
+  screenshot?: string;
+  /** The row of test data, when the test runs with data */
+  row?: Record<string, string>;
 };
+
+/** How much the AI was needed in one test */
+export type Stats = { lines: number; withoutAi: number; aiCalls: number; retried: number };
 
 const ACTION_WORDS = /\b(click|type|enter|choose|select|tick|untick|press|open|go to|hover|scroll|fill)\b/i;
 const CHECK_WORDS = /^(then\b|check|verify|ensure|expect|assert|validate|confirm)\b|\bshould\b|\b(appears?|is (shown|visible|displayed))\b/i;
@@ -87,19 +101,54 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
       kind = 'possible-bug';
       reason = `The page shows an error${lastStatus >= 400 ? ` (HTTP ${lastStatus})` : ''}. ${reason}`;
     }
-    const found: Problem = { kind, step: line, page: pagePath(page.url()), reason, file: relativeFile, test: testCase.title };
+    // A screenshot for the report and the bug, next to the review file
+    let screenshot: string | undefined;
+    const shot = await page.screenshot({ timeout: 5000 }).catch(() => null);
+    if (shot) {
+      await testInfo.attach('page when it failed', { body: shot, contentType: 'image/png' });
+      const name = `${relativeFile}-${testCase.title}`.replace(/[^\w-]+/g, '-').slice(0, 100) + (testInfo.retry ? `-retry${testInfo.retry}` : '');
+      const shotFile = path.join(projectDir, 'test-results', 'testwhisper', `${name}.png`);
+      fs.mkdirSync(path.dirname(shotFile), { recursive: true });
+      fs.writeFileSync(shotFile, shot);
+      screenshot = path.relative(projectDir, shotFile).replace(/\\/g, '/');
+    }
+    const found: Problem = {
+      kind,
+      step: line,
+      page: pagePath(page.url()),
+      url: page.url(),
+      reason,
+      file: relativeFile,
+      test: testCase.title,
+      steps: testCase.steps.slice(0, lineIndex + 1),
+      expected: testCase.steps.filter(isCheck),
+      screenshot,
+      row: testCase.row,
+    };
     testInfo.annotations.push({ type: 'testwhisper-problem', description: JSON.stringify(found) });
     const label = { 'possible-bug': '🐞 Possible bug', 'needs-update': '🔧 Test needs an update', blocked: '🛡️ Blocked by a guardrail', 'ai-problem': '🤖 AI problem' }[kind];
     throw new Error(`${label}\nStep: ${line}\n${reason}`);
   };
 
-  for (const line of testCase.steps) {
+  let lineIndex = 0;
+  const stats: Stats = { lines: 0, withoutAi: 0, aiCalls: 0, retried: 0 };
+  try {
+  for (const [index, line] of testCase.steps.entries()) {
+    lineIndex = index;
+    const callsBefore = stats.aiCalls;
+    stats.lines++;
+    try {
     await step(line, async () => {
       // ---- Open a page: no AI
       const address = openTarget(line, config.baseURL);
       if (address) {
         if (!isAllowedUrl(address, config)) return problem('blocked', line, `${address} is not an allowed site.`);
-        const response = await page.goto(address, { waitUntil: 'domcontentloaded' });
+        let response;
+        try {
+          response = await page.goto(address, { waitUntil: 'domcontentloaded' });
+        } catch (error) {
+          return problem('possible-bug', line, `The page did not open: ${(error as Error).message.split('\n')[0]}`);
+        }
         await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
         if (response && response.status() >= 400) return problem('possible-bug', line, `The page answered with HTTP ${response.status()}.`);
         code.push({ line, code: [`await page.goto(${JSON.stringify(address.startsWith(config.baseURL) && !address.startsWith('file:') ? address.slice(new URL(config.baseURL).origin.length) || '/' : address)});`] });
@@ -129,6 +178,7 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
           notes: await notesFor(line, projectDir, config, stateDir),
           onStep: step,
           saveScreenshot: (name, body) => testInfo.attach(name, { body, contentType: 'image/png' }),
+          stats,
         });
       } catch (error) {
         if (error instanceof AiServiceError) return problem('ai-problem', line, error.message);
@@ -144,13 +194,20 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
       }
       code.push({ line, code: result.steps.filter((s: AiStep) => s.result.startsWith('SUCCESS')).flatMap(stepCode) });
     });
+    } finally {
+      if (stats.aiCalls === callsBefore) stats.withoutAi++;
+    }
+  }
+
+  } finally {
+    testInfo.annotations.push({ type: 'testwhisper-stats', description: JSON.stringify(stats) });
   }
 
   const file = writeGenerated({ projectDir, caseFile: testCase.file, casesDir, title: testCase.title, steps: code });
   testInfo.annotations.push({ type: 'generated', description: path.relative(projectDir, file).replace(/\\/g, '/') });
   if (allHeals.length) {
     const list = allHeals.map((heal) => `${heal.tool}(${describeArgs(heal.from)}) → ${describeArgs(heal.to)}`).join('; ');
-    testInfo.annotations.push({ type: 'healed', description: `${list}. Review with: npx testwhisper review` });
+    testInfo.annotations.push({ type: 'healed', description: `${list}. Review with: ${fs.existsSync(path.join(projectDir, 'package.json')) ? 'npx testwhisper review' : 'npm run tw:review'}` });
   }
 }
 

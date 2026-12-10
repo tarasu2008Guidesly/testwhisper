@@ -13,6 +13,7 @@ export function packageJson(name, stackId, engine) {
         'test:ai': stack.ai,
         'test:cases': stack.cases,
         'test:generated': stack.generated,
+        'test:failed': 'npx playwright test --last-failed',
         report: stack.report,
         review: 'testwhisper review',
         help: 'testwhisper help',
@@ -109,6 +110,7 @@ UI tests with ${stack.title} and AI. Made with testwhisper.
 |---|---|
 | \`npm run test:cases\` | Your plain-English test cases in \`tests/cases/\` (${provider}) |
 | \`npm run test:generated\` | Playwright code written from passed test cases. No AI |
+| \`npm run test:failed\` | Only the tests that failed in the last run |
 | \`npm run test:ui\` | Normal tests, without AI |
 | \`npm run test:ai\` | All AI tests, test cases included |
 | \`npm run report\` | Open the last report |
@@ -231,4 +233,47 @@ ${keyName ? `      ${keyName}: \${{ secrets.${keyName} }}\n` : ''}      TEST_PAS
     steps:
 ${steps([...setup, ...(provider === 'ollama' ? ollama : []), `- run: ${stack.ai}`, ...keepFixes])}
 `;
+}
+
+/** The workflow for testwhisper added to an existing project: it runs only in its own folder, next to your own CI */
+export function addWorkflow(stackId, provider, model, folder) {
+  const stack = STACKS[stackId];
+  return workflow(stackId, provider, model)
+    .replace('name: UI tests', 'name: testwhisper')
+    .replaceAll('    runs-on: ubuntu-latest\n', `    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: ${folder}\n`)
+    .replace('- run: npm ci', '- run: npm ci\n        working-directory: .')
+    .replace('run: npx testwhisper guard', 'run: npx testwhisper guard\n        working-directory: .')
+    .replace(`      - run: ${stack.ui}\n\n`, '')
+    .replace('  # Runs on every push and pull request. No AI, so a red result is a real problem.\n  ui:', '  # Runs on every push and pull request: the code written from passed test cases. No AI.\n  generated:')
+    .replace(/^ {12}(playwright-report|test-results|\.testwhisper|generated)\//gm, `            ${folder}/$1/`);
+}
+
+/** Lines added to an existing .gitignore. Your lines are kept. */
+export function addGitignore(folder) {
+  return `
+# testwhisper
+.env
+.env.*
+!.env.example
+.auth/
+${folder}/test-results/
+${folder}/playwright-report/
+${folder}/.testwhisper/knowledge-index.json
+`;
+}
+
+/** Scripts added to an existing package.json, all starting with "tw:" so they never replace yours */
+export function addScripts(folder) {
+  const config = `-c ${folder}`;
+  return {
+    'tw:cases': `playwright test ${config} --project=ai ${folder}/tests/ai/cases`,
+    'tw:ai': `playwright test ${config} --project=ai`,
+    'tw:generated': `playwright test ${config} --project=generated --pass-with-no-tests`,
+    'tw:failed': `playwright test ${config} --last-failed`,
+    'tw:report': `playwright show-report ${folder}/playwright-report`,
+    'tw:review': `cd ${folder} && testwhisper review`,
+    'tw:doctor': `cd ${folder} && testwhisper doctor`,
+    'tw:help': `cd ${folder} && testwhisper help`,
+    'tw:guard': 'testwhisper guard',
+  };
 }

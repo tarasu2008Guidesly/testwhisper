@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
-import { capturePages, finishLine, quickSuggest, readVocabulary, writeSteps, type Vocabulary } from '../dist/cases/assist';
+import { capturePages, finishLine, quickCase, quickSuggest, quickTitle, readVocabulary, writeSteps, type Vocabulary } from '../dist/cases/assist';
 import { resolveConfig } from '../dist/config';
 import { startFakeAi } from './fake-ai';
 
@@ -36,7 +36,7 @@ test('the real names come from the test cases and from steps that passed', () =>
 });
 
 test.describe('instant suggestions, with no AI', () => {
-  const vocabulary: Vocabulary = { pages: ['/login', '/cart'], buttons: ['Sign in', 'Search'], links: ['Help'], fields: ['Email', 'Password'], dropdowns: ['Country'], checks: ['I agree'], texts: ['Welcome, Sam'] };
+  const vocabulary: Vocabulary = { pages: ['/login', '/cart'], buttons: ['Sign in', 'Search'], links: ['Help'], fields: ['Email', 'Password'], dropdowns: ['Country'], checks: ['I agree'], texts: ['Welcome, Sam'], titles: ['Log in with a locked account'] };
   const at = (lines: string[]) => quickSuggest(lines.join('\n'), lines.length, vocabulary);
 
   test('the first step opens a page', () => {
@@ -58,8 +58,24 @@ test.describe('instant suggestions, with no AI', () => {
     expect(at(['# Log in', '1. Open /login', '2. Type "a" in Email', ''])).toBe('3. Click "Sign in"');
     expect(at(['# Log in', '1. Open /login', '2. Click "Sign in"', ''])).toBe('Expected: "Welcome, Sam" appears');
   });
-  test('nothing for titles, words it does not know, or outside a test case', () => {
-    expect(at(['# Log i'])).toBe('');
+  test('a title gets its usual ending, or the title already written that starts the same', () => {
+    expect(at(['# Book a boat trip'])).toBe('# Book a boat trip with valid details');
+    expect(at(['# Search for shoes'])).toBe('');
+    expect(at(['# Search shoes'])).toBe('# Search shoes and see the results');
+    expect(at(['## Log in with a l'])).toBe('## Log in with a locked account');
+    expect(quickTitle('# Delete a booking')).toBe('# Delete a booking and check it is gone');
+    expect(quickTitle('# Book a trip with no name')).toBe('');
+  });
+  test('a whole test case at once: the page, its fields with test data, its button, the result', () => {
+    expect(quickCase('Log in', vocabulary)).toEqual(['1. Open /login', '2. Type "sam.lee@example.com" in Email', '3. Type the secret TEST_PASSWORD in Password', '4. Click "Sign in"', 'Expected: a success message appears']);
+    // The button that finishes the form, not the first one; a message field gets a sentence
+    expect(quickCase('Book a boat trip', { ...vocabulary, pages: ['practice/form.html'], buttons: ['More', 'Continue'], fields: ['Message'] })).toEqual(['1. Open practice/form.html', '2. Type "This is a test message" in Message', '3. Click "Continue"', 'Expected: a success message appears']);
+    // Wrong input: the first field is left empty and an error is expected
+    expect(quickCase('Log in with an empty email', vocabulary)).toEqual(['1. Open /login', '2. Type the secret TEST_PASSWORD in Password', '3. Click "Sign in"', 'Expected: an error message appears']);
+  });
+  test('nothing for short titles, words it does not know, or outside a test case', () => {
+    expect(at(['# Lo'])).toBe('');
+    expect(at(['# Checkout'])).toBe('');
     expect(at(['# Log in', '1. Scroll'])).toBe('');
     expect(at(['no heading', 'Click'])).toBe('');
   });
@@ -107,6 +123,19 @@ test('the cases command: next --quick answers instantly, steps --write fills the
     quick.on('close', () => resolve(text));
   });
   expect(JSON.parse(out)).toEqual({ line: 3, text: '2. Click "Search"', source: 'quick' });
+
+  // steps --quick: a whole test case at once, with no AI
+  const instant = execFile('node', [CLI, 'cases', 'steps', '--stdin', '--json', '--quick', '--line', '2'], { cwd: dir });
+  instant.stdin!.end('# Search shoes\r\n\r\n');
+  const outSteps = await new Promise<string>((resolve) => {
+    let text = '';
+    instant.stdout!.on('data', (chunk) => (text += chunk));
+    instant.on('close', () => resolve(text));
+  });
+  const answer = JSON.parse(outSteps);
+  expect(answer.source).toBe('quick');
+  expect(answer.steps[0]).toBe('1. Open /login');
+  expect(answer.steps.at(-1)).toBe('Expected: a success message appears');
 
   const ai = await startFakeAi(['1. Open /cart\nExpected: "Your cart is empty" appears']);
   try {

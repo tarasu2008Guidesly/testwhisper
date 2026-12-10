@@ -50,7 +50,7 @@ Expected: "Welcome, demo" appears
 ### Can the AI write the test cases for me?
 Yes, and you review them:
 - From acceptance criteria: save them in a file (`ticket.txt`), then `npx testwhisper cases new login --from ticket.txt`. Or `--ac "Users can reset their password by email"`.
-- For one test case: write only its title, then `npx testwhisper cases steps tests/cases/login.md --line 12 --write` (12 = the title's line). With GhostCoder: press Enter after the title, then Tab.
+- For one test case: write only its title, then `npx testwhisper cases steps tests/cases/login.md --line 12 --write` (12 = the title's line). Instantly, with no AI: add `--quick`. With GhostCoder: press Enter after the title, then Tab.
 - Write only the titles of the cases you want, then `npx testwhisper cases complete tests/cases/login.md`. The AI writes their steps and adds the cases you missed (wrong input, empty fields, limits). New ones start with a "Suggested by testwhisper" line. Add `--dry-run` to only look.
 - A bigger model writes better cases. See "How do I add a stronger model for hard steps?"
 
@@ -60,7 +60,8 @@ Yes, and you review them:
 ### Is there autocomplete while I type?
 In VS Code, yes, in three ways:
 - **Shortcuts:** in a `.md` file in `tests/cases/`, type `tc` and press Tab for a whole test case, then Tab again to jump to the next part. Short ones for steps: `open`, `click`, `type`, `secret`, `choose`, `tick`, `press`, `check`, `exp`. They are in `.vscode/testcases.code-snippets`: add your own there.
-- **Grey text (with the GhostCoder extension):** VS Code offers to install it when you open this project. It finishes the line you are typing (`# Load the home page` → `and check the logo is visible`), gives `Click "Sign in"` with the real button names, and writes all the steps of a test case that has only a title. Press **Tab** to accept, **Esc** to ignore. Buttons above each test case: ✨ Write steps, ➕ Negative & boundary cases, ▶ Run.
+- **Grey text (with the GhostCoder extension):** VS Code offers to install it when you open this project. It finishes the line you are typing (`# Load the home page` → `and check the logo is visible`), gives `Click "Sign in"` with the real button names, and writes all the steps of a test case that has only a title. Titles and whole test cases come instantly, with no AI, from the real names of your pages; the AI is used only when there is no instant answer. Press **Tab** to accept, **Esc** to ignore. Buttons above each test case: ⚡ Write steps (instant), ✨ Write with AI, ➕ Negative & boundary cases, ▶ Run.
+- **The AI feels slow?** On a computer without a usable graphics card the AI runs on the CPU and can take a minute or more. Use ⚡ Write steps and the instant grey text, or a smaller or cloud model in `ai.config.ts`.
 - **Tasks, without GhostCoder:** Ctrl+Shift+P → **Tasks: Run Task** → "testwhisper: write the steps of this test case" (with the cursor on a title), "add negative and boundary test cases", "run the test cases of this file".
 
 ### How do suggestions know my real button and field names?

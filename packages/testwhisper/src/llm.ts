@@ -91,6 +91,8 @@ async function askOllama(config: ResolvedConfig, messages: Message[], tools: Rec
     post(config, `${ollamaUrl()}/api/chat`, {}, {
       model: config.model,
       stream: false,
+      // Keep the model loaded between calls: loading it again is the slowest part on a CPU
+      keep_alive: '30m',
       // Models that can "think" are much faster without it, and these steps are simple
       think: false,
       options: { temperature: 0, num_ctx: 8192, ...options },

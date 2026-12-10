@@ -26,6 +26,8 @@ export type Vocabulary = {
   checks: string[];
   pages: string[];
   texts: string[];
+  /** Titles of the test cases already written */
+  titles: string[];
 };
 
 const PAGES_FILE = (projectDir: string) => path.join(projectDir, '.testwhisper', 'pages.json');
@@ -38,7 +40,7 @@ const add = (list: string[], value: unknown) => {
 
 /** Names found in saved steps, captured pages and the test cases already written. The most used come first. */
 export function readVocabulary(projectDir: string): Vocabulary {
-  const vocabulary: Vocabulary = { buttons: [], links: [], fields: [], dropdowns: [], checks: [], pages: [], texts: [] };
+  const vocabulary: Vocabulary = { buttons: [], links: [], fields: [], dropdowns: [], checks: [], pages: [], texts: [], titles: [] };
   const state = path.join(projectDir, '.testwhisper');
 
   // 1. Pages learned with "testwhisper cases page"
@@ -76,6 +78,7 @@ export function readVocabulary(projectDir: string): Vocabulary {
     for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
       const line = raw.trim().replace(NUMBERING, '');
       let m;
+      if ((m = line.match(/^#{1,6}\s+(.+)$/))) add(vocabulary.titles, m[1]);
       if ((m = line.match(/^(?:open|go to)\s+(\/\S*)/i))) add(vocabulary.pages, m[1]);
       if ((m = line.match(/^click\s+(?:the\s+)?"([^"]+)"/i))) add(vocabulary.buttons, m[1]);
       if ((m = line.match(/^(?:type|enter|fill)\b.*\bin\s+(?:the\s+)?"?([A-Z][\w ]{1,30}?)"?\s*(?:field|box)?\s*$/i))) add(vocabulary.fields, m[1]);
@@ -109,7 +112,8 @@ function exampleValue(field: string): string | null {
   if (/name/.test(f)) return 'Sam Lee';
   if (/search|find/.test(f)) return 'shoes';
   if (/date/.test(f)) return '2026-12-31';
-  if (/amount|price|quantity|qty|count|age/.test(f)) return '2';
+  if (/message|comment|note|description|feedback/.test(f)) return 'This is a test message';
+  if (/amount|price|quantity|qty|count|\bage\b/.test(f)) return '2';
   if (/city/.test(f)) return 'Chennai';
   if (/address/.test(f)) return '12 Anna Salai';
   return 'test';
@@ -140,8 +144,9 @@ export function quickSuggest(text: string, line: number, vocabulary: Vocabulary)
   const lines = text.split(/\r?\n/);
   const index = line - 1;
   const typed = (lines[index] ?? '').replace(/\s+$/, '');
+  if (HEADING.test(typed.trim())) return quickTitle(typed, [...blocks(text).map((b) => b.title), ...vocabulary.titles]);
   const { start, stepsAbove } = around(lines, index);
-  if (start < 0 || HEADING.test(typed.trim())) return '';
+  if (start < 0) return '';
   const numberMatch = typed.trimStart().match(/^(\d+)[.)]\s*/);
   const numbered = stepsAbove.filter((l) => /^\d+[.)]/.test(l)).length;
   const prefix = numberMatch ? numberMatch[0] : numbered || (!stepsAbove.length && !typed.trim()) ? `${numbered + 1}. ` : '';
@@ -154,7 +159,7 @@ export function quickSuggest(text: string, line: number, vocabulary: Vocabulary)
   if (!body) {
     const last = stepsAbove.at(-1)?.replace(NUMBERING, '') ?? '';
     // After typing in a field, the usual next step is the button
-    if (/^type\b/i.test(last) && vocabulary.buttons.length) return done(`Click "${vocabulary.buttons[0]}"`);
+    if (/^type\b/i.test(last) && vocabulary.buttons.length) return done(`Click "${mainButton(vocabulary.buttons)}"`);
     if (/^click\b/i.test(last) && !stepsAbove.some((l) => /^(expected|check that)/i.test(l.replace(NUMBERING, '')))) return `Expected: "${vocabulary.texts[0] ?? '...'}" appears`;
     return '';
   }
@@ -196,6 +201,62 @@ export function quickSuggest(text: string, line: number, vocabulary: Vocabulary)
   return '';
 }
 
+/** Endings for a title being typed, by its main verb. Checked in order; the first that matches is used. */
+const TITLE_ENDINGS: [RegExp, string][] = [
+  [/\b(log ?in|sign ?in)\b/i, ' with a valid email and password'],
+  [/\b(sign ?up|register|create (an |my )?account)\b/i, ' with valid details'],
+  [/\b(search|find|filter)\b/i, ' and see the results'],
+  [/\b(delete|remove|cancel)\b/i, ' and check it is gone'],
+  [/\b(edit|update|change|rename)\b/i, ' and save the changes'],
+  [/\badd\b/i, ' and see it in the list'],
+  [/\b(open|load|visit|go to|navigate|view)\b/i, ' and check the page loads'],
+  [/\b(submit|send|fill)\b/i, ' with all required fields'],
+  [/\b(book|order|buy|checkout|check out|pay|reserve|rent|subscribe)\b/i, ' with valid details'],
+];
+
+/**
+ * The rest of a test case title being typed, with no AI: a title already written elsewhere that starts the same,
+ * or a usual ending for its verb ("# Book a boat trip" → "# Book a boat trip with valid details").
+ */
+export function quickTitle(typed: string, knownTitles: string[] = []): string {
+  const hashes = typed.match(/^\s*#+\s*/)?.[0] ?? '# ';
+  const bare = typed.slice(hashes.length).replace(/\s+$/, '');
+  if (bare.length < 3) return '';
+  const same = knownTitles.find((t) => t.length > bare.length && t.toLowerCase().startsWith(bare.toLowerCase()));
+  if (same) return hashes + bare + same.slice(bare.length);
+  // Already finished: it has a condition, or ends with punctuation
+  if (/\b(with|without|and|when|if|as|using|for|after|before)\b/i.test(bare) || /[.!?:)]$/.test(bare)) return '';
+  if (bare.split(/\s+/).length < 2) return '';
+  const ending = TITLE_ENDINGS.find(([re]) => re.test(bare))?.[1] ?? ' with valid details';
+  return hashes + bare + ending;
+}
+
+/** The button that finishes a form: Continue, Submit, Save, Sign in... rather than More or Help */
+const MAIN_BUTTON = /^(continue|submit|save|send|next|sign ?in|log ?in|sign ?up|register|book|pay|buy|order|search|confirm|create|add|apply|go|ok|done|finish)\b/i;
+const mainButton = (buttons: string[]) => buttons.find((b) => MAIN_BUTTON.test(b)) ?? buttons[0];
+
+/** A title about wrong input: its steps leave a field out and expect an error */
+const NEGATIVE = /\b(invalid|wrong|empty|without|missing|blank|error|incorrect|bad|too (long|short))\b/i;
+
+/**
+ * All the steps of a test case from its title, instantly and with no AI: open the page, fill its fields with
+ * example data, press its button, and check the result. Uses the real names of the application; the tester
+ * edits what does not fit. The AI version is writeSteps.
+ */
+export function quickCase(title: string, vocabulary: Vocabulary): string[] {
+  const negative = NEGATIVE.test(title);
+  const steps: string[] = [`Open ${vocabulary.pages[0] ?? '/'}`];
+  const fields = vocabulary.fields.slice(0, 5);
+  fields.forEach((field, i) => {
+    if (negative && i === 0) return; // the field left empty
+    const value = exampleValue(field);
+    steps.push(value === null ? `Type the secret TEST_PASSWORD in ${field}` : `Type "${value}" in ${field}`);
+  });
+  const button = mainButton(vocabulary.buttons);
+  if (button) steps.push(`Click "${button}"`);
+  return [...steps.map((s, i) => `${i + 1}. ${s}`), negative ? 'Expected: an error message appears' : 'Expected: a success message appears'];
+}
+
 /** What the AI knows about the application, for the prompts */
 function knownNames(vocabulary: Vocabulary): string {
   const parts = [
@@ -209,6 +270,16 @@ function knownNames(vocabulary: Vocabulary): string {
   ].filter(Boolean);
   return parts.length ? `Names that really exist in the application. Use them exactly:\n${parts.join('\n')}` : '';
 }
+
+/**
+ * The AI settings for writing help: a short prompt window and a short answer, so a small model on the CPU answers
+ * in seconds rather than minutes. The project's own ollamaOptions still win.
+ */
+const quickAi = (config: WriteContext['config'], answerTokens: number): WriteContext['config'] => ({
+  ...config,
+  ollamaOptions: { num_ctx: 2048, num_predict: answerTokens, ...config.ollamaOptions },
+  knowledge: { ...config.knowledge, search: 'keywords' },
+});
 
 const firstLine = (reply: string) =>
   reply
@@ -239,7 +310,7 @@ export async function finishLine(context: WriteContext, text: string, line: numb
   ]
     .filter(Boolean)
     .join('\n\n');
-  const reply = await askModel(context.config, [
+  const reply = await askModel(quickAi(context.config, 60), [
     { role: 'system', content: `You finish lines of manual test cases while a tester types, to save typing.\n\n${FORMAT(context.config)}` },
     { role: 'user', content: task },
   ]);
@@ -269,8 +340,9 @@ export async function writeSteps(context: WriteContext, text: string, line: numb
     .slice(0, 2)
     .map((b) => `# ${b.title}\n${b.steps.map((s, i) => (/^(expected|check that)/i.test(s.text) ? s.text : `${i + 1}. ${s.text}`)).join('\n')}`)
     .join('\n\n');
-  const notes = await notesFor(title, context.projectDir, context.config, path.join(context.projectDir, '.testwhisper')).catch(() => '');
-  const reply = await askModel(context.config, [
+  const config = quickAi(context.config, 300);
+  const notes = await notesFor(title, context.projectDir, config, path.join(context.projectDir, '.testwhisper')).catch(() => '');
+  const reply = await askModel(config, [
     { role: 'system', content: `You are a senior QA engineer. You write the steps of one manual test case, from its title.\n\n${FORMAT(context.config)}` },
     {
       role: 'user',
@@ -344,7 +416,8 @@ export async function capturePages(context: WriteContext, addresses: string[]): 
         };
       });
       const unique = (list: string[]) => [...new Set(list)].slice(0, 60);
-      pages[safePath(url)] = { title: found.title, buttons: unique(found.buttons), links: unique(found.links), fields: unique(found.fields), dropdowns: unique(found.dropdowns), checks: unique(found.checks), texts: unique(found.texts) };
+      // A project file is kept by the path it was given (practice/form.html), a site page by its path (/login)
+      pages[local ? address.replace(/\\/g, '/') : safePath(url)] = { title: found.title, buttons: unique(found.buttons), links: unique(found.links), fields: unique(found.fields), dropdowns: unique(found.dropdowns), checks: unique(found.checks), texts: unique(found.texts) };
     }
   } finally {
     await browser.close();

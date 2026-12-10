@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig } from '../config';
-import { capturePages, finishLine, quickSuggest, readVocabulary, writeSteps } from './assist';
+import { capturePages, finishLine, quickCase, quickSuggest, readVocabulary, writeSteps } from './assist';
 import { completeCases, lintCases, suggestNext, writableCaseFiles, writeCases, type Issue, type WriteContext } from './write';
 
 export const CASES_HELP = `testwhisper cases <command>
@@ -16,6 +16,7 @@ export const CASES_HELP = `testwhisper cases <command>
   next <file> --line <n>          The line at line n, finished or suggested, for editors (autocomplete). --json for tools
   next --stdin --line <n>         ...with the text sent on stdin (unsaved changes in an editor)
   next ... --quick                Only the instant suggestion, with no AI (real names of buttons, fields, pages)
+  steps ... --quick               Instant steps with no AI: open the page, fill its fields, press its button
   steps <file> --line <n>         Write all the steps of the test case at line n, which has only a title
   steps ... --write               ...and put them in the file. --stdin and --json for editors
   page <address> [<address>…]     Open pages once and learn their buttons, fields and links, for suggestions
@@ -147,10 +148,25 @@ export async function runCases(dir: string, args: string[]): Promise<number> {
       if ((!name && !values.stdin) || !line) throw new Error('npx testwhisper cases steps <file> --line <number of the title line>');
       const file = name ? path.resolve(dir, name) : '';
       const text = values.stdin ? fs.readFileSync(0, 'utf8') : fs.readFileSync(file, 'utf8');
-      if (!values.json) console.log('✍️  Writing the steps with the AI...');
-      const steps = await writeSteps(context(dir), text, line);
+      let steps: string[];
+      let source = 'ai';
+      if (values.quick) {
+        // Instant, with no AI: the page, its fields with example data, its button, and the result
+        const lines = text.split(/\r?\n/);
+        let title = line - 1;
+        while (title >= 0 && !/^\s*#{1,6}\s/.test(lines[title] ?? '')) title--;
+        if (title < 0) throw new Error('Put the cursor on a test case title (a line starting with #).');
+        let next = title + 1;
+        while (next < lines.length && !lines[next].trim()) next++;
+        const hasSteps = next < lines.length && !/^\s*#{1,6}\s/.test(lines[next]);
+        steps = hasSteps ? [] : quickCase(lines[title].replace(/^\s*#+\s*/, '').trim(), readVocabulary(dir));
+        source = 'quick';
+      } else {
+        if (!values.json) console.log('✍️  Writing the steps with the AI...');
+        steps = await writeSteps(context(dir), text, line);
+      }
       if (values.json) {
-        console.log(JSON.stringify({ line, steps }));
+        console.log(JSON.stringify({ line, steps, source }));
         return 0;
       }
       if (!steps.length) {

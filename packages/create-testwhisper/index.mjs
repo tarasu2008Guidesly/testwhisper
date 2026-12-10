@@ -333,8 +333,9 @@ async function main() {
     }
     if (fs.existsSync(path.join(dir, 'node_modules'))) ready = run('npx testwhisper doctor', dir) && ready;
   }
+  const opened = await openInEditor(dir);
   prompt?.close();
-  nextSteps(dir, stack, ready);
+  nextSteps(dir, stack, ready, opened);
 }
 
 function install(dir, id) {
@@ -348,10 +349,30 @@ function install(dir, id) {
   return true;
 }
 
-function nextSteps(dir, id, ready) {
+/**
+ * Run from the terminal of VS Code (or Cursor, Windsurf) with no folder open, the new project is not in the
+ * Explorer. Offer to open it in the same window, with its README, so the next steps are on screen.
+ */
+async function openInEditor(dir) {
+  if (!prompt || process.env.TERM_PROGRAM !== 'vscode' || dir.includes('"')) return false;
+  const app = process.env.VSCODE_GIT_ASKPASS_NODE ?? process.env.VSCODE_IPC_HOOK_CLI ?? '';
+  const [editor, name] = /cursor/i.test(app) ? ['cursor', 'Cursor'] : /windsurf/i.test(app) ? ['windsurf', 'Windsurf'] : ['code', 'VS Code'];
+  if (!exists(editor)) {
+    console.log(`\nTo see the project in ${name}: File > Open Folder > ${dir}`);
+    return false;
+  }
+  if (!(await yesNo(`\nOpen the project in this ${name} window now?`, true))) return false;
+  // -r: in this window. The README opens too, so the next steps are on screen.
+  const opened = spawnSync(`${editor} -r "${dir}" "${path.join(dir, 'README.md')}"`, { shell: true, stdio: 'ignore' }).status === 0;
+  if (!opened) console.log(`Could not open it. In ${name}: File > Open Folder > ${dir}`);
+  return opened;
+}
+
+function nextSteps(dir, id, ready, opened = false) {
   const stack = STACKS[id];
   const folder = path.relative(process.cwd(), dir) || '.';
-  const steps = [`cd ${/\s/.test(folder) ? `"${folder}"` : folder}`, ...(flags.install ? [] : ['npm install', ...stack.install])];
+  const steps = [...(opened ? [] : [`cd ${/\s/.test(folder) ? `"${folder}"` : folder}`]), ...(flags.install ? [] : ['npm install', ...stack.install])];
+  if (opened) console.log(`\n📂 The project is opening in this window. In its terminal (Terminal > New Terminal):`);
   console.log(`\n${ready ? '🚀 Ready!' : flags.install ? 'Almost ready. Fix the points above first.' : 'Next:'} Try the practice test:\n`);
   for (const step of [...steps, stack.practice]) console.log(`  ${step}`);
   console.log(`\nThen write your own test cases in plain English in tests/cases/ and run: npm run test:cases`);

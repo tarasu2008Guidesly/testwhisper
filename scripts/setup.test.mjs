@@ -53,10 +53,11 @@ for (const stack of Object.keys(STACKS)) {
   });
 }
 
-test('other languages are announced, but cannot be chosen', () => {
+test('other languages cannot be chosen, and are not announced for now', () => {
   const result = setup(path.join(temp(), 'x'), '--yes', '--no-install', '--stack', 'selenium-java');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Coming soon: Java, Python, C#, Cypress, Go/);
+  assert.match(result.stderr, /Use one of: playwright-ts, playwright-js/);
+  assert.doesNotMatch(result.stderr + result.stdout, /Coming soon/);
 });
 
 test('never writes into a folder that has files', () => {

@@ -36,7 +36,7 @@ It asks a few questions, installs everything, and checks that it works. You need
 
 | Choose | Options |
 |---|---|
-| Language | Playwright with TypeScript or JavaScript. Coming soon: Java, Python, C#, Cypress, Go |
+| Language | Playwright with TypeScript or JavaScript |
 | AI | Ollama (local, free, no key), Groq, OpenAI, Google Gemini, Anthropic Claude, OpenRouter, any OpenAI-compatible service |
 | CI | GitHub Actions: normal tests on every push, AI tests every night |
 

@@ -14,7 +14,8 @@ export const STACKS = {
   'playwright-js': { title: 'Playwright + JavaScript', config: 'js', dependencies: { '@playwright/test': '^1.65.2', '@types/node': '^24.0.0' }, ...playwright },
 };
 
-export const COMING_SOON = ['Java', 'Python', 'C#', 'Cypress', 'Go'];
+// Languages announced as coming soon. Empty: none are shown for now (to show them: ['Java', 'Python', 'C#', 'Cypress', 'Go'])
+export const COMING_SOON = [];
 
 // A public form where users say which one they need. Nothing is shown while it is empty, and nothing is ever sent by the setup itself.
 export const VOTE_URL = '';

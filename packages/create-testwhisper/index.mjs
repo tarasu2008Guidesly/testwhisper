@@ -315,7 +315,7 @@ async function main() {
     stop(`The folder ${dir} is not empty. Choose a new folder, so nothing is overwritten.\n   To add testwhisper to the project in it: npm init testwhisper@latest -- --add`);
   }
 
-  const stack = await choose('Which tool and language?', STACKS, flags.stack, 'playwright-ts', `Coming soon: ${COMING_SOON.join(', ')}`);
+  const stack = await choose('Which tool and language?', STACKS, flags.stack, 'playwright-ts', COMING_SOON.length ? `Coming soon: ${COMING_SOON.join(', ')}` : '');
   const { baseURL, testSite, provider, apiURL, model, key, ci } = await askAi();
 
   fs.mkdirSync(dir, { recursive: true });
@@ -356,7 +356,7 @@ function nextSteps(dir, id, ready) {
   for (const step of [...steps, stack.practice]) console.log(`  ${step}`);
   console.log(`\nThen write your own test cases in plain English in tests/cases/ and run: npm run test:cases`);
   console.log(`Not sure how? Open HELP.md or run: npm run help`);
-  if (VOTE_URL) console.log(`\nNeed ${COMING_SOON.join(', ')}? Tell us which one: ${VOTE_URL}`);
+  if (VOTE_URL && COMING_SOON.length) console.log(`\nNeed ${COMING_SOON.join(', ')}? Tell us which one: ${VOTE_URL}`);
 }
 
 

@@ -462,7 +462,7 @@ async function addToProject(root) {
   // Your project has its own page objects and normal tests: the samples are left out
   for (const own of ['pages', 'tests/ui', 'tsconfig.json']) fs.rmSync(path.join(sub, own), { recursive: true, force: true });
   const configFile = path.join(sub, `playwright.config.${ext}`);
-  fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/ *\/\/ Normal tests: fast, run in parallel\n *\{ name: 'ui'.*\n/, ''));
+  fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/ *\/\/ Normal tests: fast, run in parallel\r?\n *\{ name: 'ui'[^\n]*\n/, ''));
   // In an ES module project, __dirname does not exist
   if (esm) {
     for (const file of fs.readdirSync(path.join(sub, 'tests', 'ai'))) {
@@ -481,7 +481,7 @@ async function addToProject(root) {
       .replace(/npx testwhisper (review|doctor|help)\b/g, 'npm run tw:$1')
       .replace(/npx playwright test --project=ai -g/g, `npx playwright test -c ${folder} --project=ai -g`)
       .replace(/npx playwright test --project=ai --grep/g, `npx playwright test -c ${folder} --project=ai --grep`);
-    if (file === 'HELP.md') text = text.replace(/\n---\n/, `\n${addedNote}---\n`);
+    if (file === 'HELP.md') text = text.replace(/\r?\n---\r?\n/, `\n${addedNote}---\n`);
     fs.writeFileSync(full, text);
   }
   const config = aiConfig({ ...answers, stack });

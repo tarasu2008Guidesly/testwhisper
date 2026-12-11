@@ -1,7 +1,32 @@
 # HELP — How do I…?
 
 Short answers for everyday work. Run `npm run help` to see this list in the terminal.
-Each folder also has its own `README.md`.
+The first section is a guide to every folder of this project.
+
+---
+
+## Project folders
+
+```
+tests/cases/    ★ your test cases in plain English. Each heading is one test case
+tests/ui/       normal Playwright tests: fast, no AI (security.spec and performance.spec go here)
+tests/ai/       cases.spec runs tests/cases with the AI. You do not need to change it
+pages/          page objects (one file per page) for tests/ui. Test cases do not need them
+knowledge/      notes about your application that help the AI
+generated/      Playwright code written from passed test cases
+examples/       practice-form.html and one sample of each test case format (not run)
+reports/        results: test-results/ (screenshots, testwhisper-review.md, Jira bugs), playwright-report/, security/, perf/
+.testwhisper/   what the AI learned: saved steps, fixes (heals.json), page names
+```
+
+- **tests/cases/**: write test cases here (see "Test cases" below). Files and folders that start with `_` are skipped.
+- **tests/ui/**: normal Playwright tests with the page objects in `pages/`. Find elements by what the user sees: `page.getByRole('button', { name: 'Save' })`, `page.getByLabel('Email')`. Keep `expect` in the tests, not in the page objects. Run: `npm run test:ui`
+- **tests/ai/**: code that uses the AI: `await ai('Type "Sam" in Full Name and click Save')`, `await ai.extract('the total', { price: 'number' })`, `await ai.observe('buttons that delete something')`, `await healClick(page.getByRole('button', { name: 'Save' }))`. Let the AI do the steps and let `expect` decide. Run: `npm run test:ai`
+- **generated/**: when a test case passes, its steps are written here as normal Playwright code. It runs without AI: `npm run test:generated`. Do not edit these files: change the test case and run it again. To keep one and change it, move it to `tests/ui/`. Commit this folder.
+- **knowledge/**: `.md` or `.txt` notes, with an empty line between notes, for things a new tester would need to be told: "After login, a What's new popup opens. Close it with Got it." Never put passwords here: notes go to the AI.
+- **examples/**: the practice form used by `tests/cases/practice.md`, and `test-case-formats/` with one sample of each format. Copy one into `tests/cases/` to use it. You can delete the folder (with `tests/cases/practice.md` and `tests/ai/practice.spec`) when you do not need it.
+- **reports/**: made by every run, not in git. Safe to delete at any time.
+- **.testwhisper/**: commit it, so the whole team gets the same results and fewer AI calls. `*.json` files are steps that worked (repeated without AI), `heals.json` holds fixes to review with `npm run review`. To make the AI do a step again from the start, delete the step's file.
 
 ---
 
@@ -47,6 +72,9 @@ Expected: "Welcome, demo" appears
 - Checks: `Check that "Order placed" appears` is exact and needs no AI. Without quotes (`Check that the cart is empty`) the AI looks.
 - Pages: `Open /login` or `Open the home page` goes there directly.
 
+### Which steps need the AI?
+Simple steps run directly, without AI, as fast as normal Playwright code: `Open /login`, `Click "Continue"`, `Hover over "More"`, `Type "Sam Lee" in Full Name`, `Choose "City tour" in Trip`, `Tick "I need a guide"`, `Press Enter`, and checks like `Check that "Welcome" appears`. Put the exact text of buttons and values in quotes. The AI is only asked when the element is not found as written (and its fix waits for your review), or for steps that need thinking, such as "Click the first product" or "Type a new email".
+
 ### Can the AI write the test cases for me?
 Yes, and you review them:
 - From acceptance criteria: save them in a file (`ticket.txt`), then `npx testwhisper cases new login --from ticket.txt`. Or `--ac "Users can reset their password by email"`.
@@ -69,13 +97,13 @@ From the test cases you already wrote, and from every step that passed. To teach
 
 ### How do I use test cases from Jira, TestRail, Zephyr, Xray or Excel?
 Export them as **CSV, Excel (.xlsx) or JSON** and put the file in `tests/cases/`. The columns are found by name (Title/Summary, Steps/Action, Expected Result, ID/Key, Labels).
-See `tests/cases/_examples/` for one sample of each format.
+See `examples/test-case-formats/` for one sample of each format: `.md` (written by hand, best), `.txt` (notes, emails), `.feature` (Cucumber), `.csv` (Jira, Zephyr, Xray), `.tsv` (copied from Excel or Google Sheets), `.xlsx` (Excel, TestRail, Xray) and `.json` (Zephyr, TestRail API). In tables the columns are found by their names: **Title / Summary / Name**, **Steps / Action**, **Expected Result**, **ID / Key**, **Labels / Tags**. A row with no title continues the test case above it, so "one row per step" exports work.
 
 ### How do I use Cucumber / Gherkin (.feature) files?
 Put them in `tests/cases/`. Background, tags, Scenario Outline and Examples work. Given/When/Then are read as plain steps.
 
 ### How do I run one test case with many rows of data?
-Write `<name>` in the steps and add a table under the test case, with one column per value. It runs once per row. Or write `Data: users.csv` (or `.xlsx`, `.json`) to use a file. See `tests/cases/README.md`.
+Write `<name>` in the steps and add a table under the test case, with one column per value. It runs once per row. Or write `Data: users.csv` (or `.xlsx`, `.json`) under the test case to use a file. In a CSV or Excel test case file, put the data file's name in a **Data** column.
 
 ### How do I type a password?
 Add it to `.env` (for example `TEST_PASSWORD=...`) and to `secrets` in `ai.config`. Then write: `Type the secret TEST_PASSWORD in Password`. The AI never sees the value.
@@ -97,7 +125,7 @@ Start its name with `_`, for example `_draft-checkout.md`.
 ## When a test fails
 
 ### How do I know if it is a bug or a test problem?
-Read the first line of the error, and `test-results/testwhisper-review.md`:
+Read the first line of the error, and `reports/test-results/testwhisper-review.md`:
 
 | Label | Meaning | What to do |
 |---|---|---|
@@ -119,10 +147,10 @@ Check the fixes with `npm run review`: **accept** if it is the same button, **re
 The test failed, then passed on a retry with nothing changed. It is not a bug and not a page change: usually a slow page or a timing problem. On GitHub Actions each failed test is tried once more, so flaky tests are found there.
 
 ### How do I raise a Jira bug from a failure?
-Open `test-results/testwhisper-bugs.md`: each 🐞 possible bug is written as a bug with steps, expected and actual result, and a screenshot path. Copy it into Jira, or import `testwhisper-bugs.csv` (Jira: **Issues → Import issues from CSV**). Check it is a real bug first.
+Open `reports/test-results/testwhisper-bugs.md`: each 🐞 possible bug is written as a bug with steps, expected and actual result, and a screenshot path. Copy it into Jira, or import `testwhisper-bugs.csv` (Jira: **Issues → Import issues from CSV**). Check it is a real bug first.
 
 ### How much did the AI do in this run?
-The last lines of a run say how many AI calls were made, and how many steps needed no AI. It is also at the top of `test-results/testwhisper-review.md`.
+The last lines of a run say how many AI calls were made, and how many steps needed no AI. It is also at the top of `reports/test-results/testwhisper-review.md`.
 
 ### How do I see what the AI did?
 Run `npm run report`, open the test, and look at the steps and the **AI steps** attachment. The Playwright code it wrote is in `generated/`.
@@ -161,7 +189,7 @@ dismissButtons: ['Accept', 'Got it', 'No thanks'],
 ## Notes for the AI (knowledge)
 
 ### How do I teach the AI about my application?
-Write notes in `knowledge/`, in `.md` or `.txt` files, with an empty line between notes. Example: "The Save button is called Update on the Settings page." See `knowledge/README.md`.
+Write notes in `knowledge/`, in `.md` or `.txt` files, with an empty line between notes. Example: "The Save button is called Update on the Settings page."
 
 ### How do I find notes by meaning, not only by words?
 Set `knowledge: { search: 'ollama' }` in `ai.config`, then run `ollama pull nomic-embed-text`.
@@ -171,23 +199,20 @@ Set `knowledge: { search: 'ollama' }` in `ai.config`, then run `ollama pull nomi
 ## Code (optional)
 
 ### How do I write a normal Playwright test?
-Put it in `tests/ui/`, and use the page objects in `pages/`. See `tests/ui/README.md`.
+Put it in `tests/ui/`, and use the page objects in `pages/`.
 
 ### How do I mix code and AI in one test?
-In `tests/ai/`, use the `ai` fixture: `await ai('Type "Sam" in Name and click Save')`, then check with `expect`. See `tests/ai/README.md`.
+In `tests/ai/`, use the `ai` fixture: `await ai('Type "Sam" in Name and click Save')`, then check with `expect`.
 
 ### How do I keep a generated test and change it?
 Move the file from `generated/` to `tests/ui/`, then change it like any Playwright test.
 
 ---
 
-### Which steps need the AI?
-Simple steps run directly, without AI, as fast as normal Playwright code: `Open /login`, `Click "Continue"`, `Hover over "More"`, `Type "Sam Lee" in Full Name`, `Choose "City tour" in Trip`, `Tick "I need a guide"`, `Press Enter`, and checks like `Check that "Welcome" appears`. Put the exact text of buttons and values in quotes. The AI is only asked when the element is not found as written (and its fix waits for your review), or for steps that need thinking, such as "Click the first product" or "Type a new email".
-
 ## Security
 
 ### How do I check the security of my test site?
-`npx testwhisper secure init` once, then `npm run secure`. It only reads pages (about 15 requests): nothing is typed, sent or attacked. Open `security-report/index.html` for the report, grouped by the OWASP Top 10. Add more pages: `npx testwhisper secure check / /login /signup`. In CI: `npm run test:security` (one Playwright test per check).
+`npx testwhisper secure init` once, then `npm run secure`. It only reads pages (about 15 requests): nothing is typed, sent or attacked. Open `reports/security/index.html` for the report, grouped by the OWASP Top 10. Add more pages: `npx testwhisper secure check / /login /signup`. In CI: `npm run test:security` (one Playwright test per check).
 
 ### Can it write security test cases?
 `npx testwhisper secure cases tests/cases/login.md` writes `tests/security/login.security.md`: wrong password 10 times, SQL and script text in fields, another user's ID in the address, negative quantities and more, with the names of your fields and buttons. Review them. Cases tagged `@manual` need a person; move the others to `tests/cases/` to run them with the AI. `--no-ai` uses only the rules.
@@ -198,7 +223,7 @@ No. The report lists what it does not cover: pages behind a login, one user open
 ## Page speed
 
 ### How do I check how fast my pages are?
-`npx testwhisper perf init` once, then `npm run perf`. Each page opens in Chromium on desktop and on a slow phone (4G), three times, and the median counts. You get LCP, CLS and Total Blocking Time (the Core Web Vitals), first paint, first byte, load time, page weight and slow requests. Open `perf-report/index.html` for the report. More pages: `npx testwhisper perf check / /login /products`.
+`npx testwhisper perf init` once, then `npm run perf`. Each page opens in Chromium on desktop and on a slow phone (4G), three times, and the median counts. You get LCP, CLS and Total Blocking Time (the Core Web Vitals), first paint, first byte, load time, page weight and slow requests. Open `reports/perf/index.html` for the report. More pages: `npx testwhisper perf check / /login /products`.
 
 ### When does a page fail?
 With Google's limits: "good" passes, "needs work" is a warning, "poor" fails (for example LCP over 4 s). For your own limits, write them in `perf.budget.json`, for example `{ "lcp": 2000, "pages": { "/checkout": { "lcp": 3000 } } }`. In CI: `npm run test:perf`.
@@ -209,7 +234,7 @@ Yes, in a test: log in first, then `const metrics = await measurePage(page, '/ac
 ## Team and safety
 
 ### What do I commit to git?
-Commit everything except `.env`, `.auth/`, `test-results/` and `playwright-report/` (they are in `.gitignore`).
+Commit everything except `.env`, `.auth/` and `reports/` (they are in `.gitignore`).
 **Do** commit `tests/cases/`, `knowledge/`, `generated/` and `.testwhisper/`, so the team shares results.
 
 ### How do I keep secrets out of git?

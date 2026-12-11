@@ -6,7 +6,7 @@ const playwright = {
   ai: 'npx playwright test --project=ai',
   cases: 'npx playwright test --project=ai tests/ai/cases',
   generated: 'npx playwright test --project=generated --pass-with-no-tests',
-  report: 'npx playwright show-report',
+  report: 'npx playwright show-report reports/playwright-report',
 };
 
 export const STACKS = {

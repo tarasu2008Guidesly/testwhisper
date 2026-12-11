@@ -360,7 +360,8 @@ test('a failure keeps a screenshot and the steps for a bug report', async ({ pag
   const { dir, cases } = project(BOOKING.replace('Check that "Thank you, Sam Lee" appears', 'Check that "Order number" appears'));
   const error = await runWithAi(page, dir, cases[0], [['typeText', { field: 'Full Name', text: 'Sam Lee' }], DONE, ['clickElement', { label: 'Continue' }], DONE]).catch((e) => e);
   expect(error.message).toContain('🐞 Possible bug');
-  const shots = fs.readdirSync(path.join(dir, 'test-results/testwhisper'));
+  // In Playwright's output folder (reports/test-results/ in new projects), next to the review file
+  const shots = fs.readdirSync(path.join(test.info().project.outputDir, 'testwhisper')).filter((f) => /book-a-tour/i.test(f));
   expect(shots.length).toBe(1);
   expect(shots[0]).toMatch(/\.png$/);
 });

@@ -5,14 +5,14 @@ import { findConfigFile, loadConfig } from '../config';
 import { runChecks } from './checks';
 import { writeSecurityCases } from './cases';
 import { printReport, writeReport } from './report';
-import { addScripts, ignoreFolder, specFile } from '../init-files';
+import { addScripts, ignoreFolder, reportFolder, reportsIgnored, specFile } from '../init-files';
 
 export const SECURE_HELP = `testwhisper secure <command>     Security testing for QA (OWASP Top 10:2025)
 
   check [page…]                Passive security checks of the site in ai.config. Default page: /
                                Only reads pages (about 15 requests). Nothing is typed, sent or attacked.
   check --url <address>        ...of another test site (it must be one you may test)
-  check --out <folder>         Where the HTML report goes. Default: security-report
+  check --out <folder>         Where the HTML report goes. Default: reports/security (security-report in older projects)
   check --strict               Fail on warnings too (for CI)
   cases <file>                 Write security test cases from your functional cases (rules + AI)
   cases <file> --no-ai         ...with the rules only: instant and offline
@@ -52,7 +52,7 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
       } else {
         if (report.productionWarning) console.log(`⚠️  ${new URL(baseURL).host} does not look like a test site. These checks only read pages, but check production only with permission.`);
         printReport(report);
-        const files = writeReport(report, path.resolve(dir, values.out ?? 'security-report'));
+        const files = writeReport(report, path.resolve(dir, values.out ?? reportFolder(dir, 'security')));
         console.log(`\n📄 Report: ${path.relative(dir, files.html) || files.html}`);
       }
       return report.summary.fail || (values.strict && report.summary.warn) ? 1 : 0;
@@ -97,7 +97,7 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
       }
       const changed = addScripts(dir, { secure: 'testwhisper secure check', 'test:security': 'playwright test --grep @security' }, { 'test:security': 'playwright test tests/security' });
       if (changed.length) console.log(`✅ package.json: ${changed.map((key) => `"${key}"`).join(' and ')}`);
-      ignoreFolder(dir, 'security-report');
+      if (!reportsIgnored(dir)) ignoreFolder(dir, 'security-report');
       console.log('\nNext:\n  npm run secure          quick check with an HTML report\n  npm run test:security   the same checks as Playwright tests (for CI)\n  npx testwhisper secure cases tests/cases/<file>.md   security test cases');
       return 0;
     }

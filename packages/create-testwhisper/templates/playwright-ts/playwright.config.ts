@@ -7,7 +7,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   // testwhisper/reporter: groups failures (bug or test change) and lists AI fixes in test-results/testwhisper-review.md
-  reporter: [['list'], ['html', { open: 'never' }], ['testwhisper/reporter']],
+  // Every result in one folder: reports/test-results (screenshots, traces, testwhisper-review.md) and reports/playwright-report
+  outputDir: 'reports/test-results',
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'reports/playwright-report' }], ['testwhisper/reporter']],
   use: {
     baseURL: ai.baseURL,
     actionTimeout: 15_000,

@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
+import { reportFolder, reportsIgnored } from '../dist/init-files';
 import { measurePage, checkBudgets, clsFromShifts, tbtFromTasks, median, runPerf, perfHtml, type PageMetrics } from '../dist/perf/index';
 
 const CLI = path.join(__dirname, '../dist/cli.js');
@@ -159,6 +160,23 @@ test('secure init moves the 0.4 spec into tests/ui, where Playwright runs it, an
     // The security test cases stay where they are
     expect(fs.existsSync(path.join(dir, 'tests/security/login.security.md'))).toBe(true);
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).scripts['test:security']).toBe('playwright test --grep @security');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('reports go to reports/ in new projects, and keep their old folders in older ones', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reports-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'playwright.config.ts'), "export default { outputDir: 'test-results' };");
+    expect(reportFolder(dir, 'perf')).toBe('perf-report');
+    expect(reportFolder(dir, 'security')).toBe('security-report');
+    fs.writeFileSync(path.join(dir, 'playwright.config.ts'), "export default { outputDir: 'reports/test-results' };");
+    expect(reportFolder(dir, 'perf')).toBe(path.join('reports', 'perf'));
+    expect(reportFolder(dir, 'security')).toBe(path.join('reports', 'security'));
+    expect(reportsIgnored(dir)).toBe(false);
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\nreports/\n');
+    expect(reportsIgnored(dir)).toBe(true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

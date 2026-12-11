@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { findConfigFile, loadConfig } from '../config';
-import { addScripts, ignoreFolder, specFile } from '../init-files';
+import { addScripts, ignoreFolder, reportFolder, reportsIgnored, specFile } from '../init-files';
 import { loadBudgets, type Device } from './measure';
 import { printPerf, runPerf, writePerfReport } from './run';
 
@@ -13,7 +13,7 @@ export const PERF_HELP = `testwhisper perf <command>     Page speed for QA (Core
   check --desktop / --mobile   Only one of them
   check --runs 5               Visits per page (more = steadier numbers, slower)
   check --url <address>        ...of another test site (it must be one you may test)
-  check --out <folder>         Where the HTML report goes. Default: perf-report
+  check --out <folder>         Where the HTML report goes. Default: reports/perf (perf-report in older projects)
   check --strict               Fail on "needs work" too (for CI)
   init                         Add the page speed spec (tests/ui/performance.spec), perf.budget.json
                                and the npm scripts "perf" and "test:perf"
@@ -68,7 +68,7 @@ export async function runPerfCli(dir: string, args: string[]): Promise<number> {
       else {
         if (report.productionWarning) console.log(`⚠️  ${new URL(baseURL).host} does not look like a test site. These are a few normal visits, but measure production only with permission.`);
         printPerf(report);
-        const files = writePerfReport(report, path.resolve(dir, values.out ?? 'perf-report'));
+        const files = writePerfReport(report, path.resolve(dir, values.out ?? reportFolder(dir, 'perf')));
         console.log(`\n📄 Report: ${path.relative(dir, files.html) || files.html}`);
       }
       const s = report.summary;
@@ -90,7 +90,7 @@ export async function runPerfCli(dir: string, args: string[]): Promise<number> {
       }
       const changed = addScripts(dir, { perf: 'testwhisper perf check', 'test:perf': 'playwright test --grep @performance' });
       if (changed.length) console.log(`✅ package.json: ${changed.map((key) => `"${key}"`).join(' and ')}`);
-      ignoreFolder(dir, 'perf-report');
+      if (!reportsIgnored(dir)) ignoreFolder(dir, 'perf-report');
       console.log('\nNext:\n  npm run perf        desktop and mobile, with an HTML report\n  npm run test:perf   page speed as Playwright tests (for CI)');
       return 0;
     }

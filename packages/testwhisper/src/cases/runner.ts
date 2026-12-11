@@ -110,7 +110,8 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
     if (shot) {
       await testInfo.attach('page when it failed', { body: shot, contentType: 'image/png' });
       const name = `${relativeFile}-${testCase.title}`.replace(/[^\w-]+/g, '-').slice(0, 100) + (testInfo.retry ? `-retry${testInfo.retry}` : '');
-      const shotFile = path.join(projectDir, 'test-results', 'testwhisper', `${name}.png`);
+      // In Playwright's output folder (test-results/, or reports/test-results/ in new projects)
+      const shotFile = path.join(testInfo.project.outputDir || path.join(projectDir, 'test-results'), 'testwhisper', `${name}.png`);
       fs.mkdirSync(path.dirname(shotFile), { recursive: true });
       fs.writeFileSync(shotFile, shot);
       screenshot = path.relative(projectDir, shotFile).replace(/\\/g, '/');

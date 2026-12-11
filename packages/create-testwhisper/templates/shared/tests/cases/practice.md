@@ -1,6 +1,6 @@
 ---
 # This file tests the practice form on your own computer, so it works without any website.
-baseURL: practice/form.html
+baseURL: examples/practice-form.html
 allowFormSubmit: true
 tags: practice
 ---

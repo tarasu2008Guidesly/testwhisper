@@ -26,7 +26,7 @@ for (const stack of Object.keys(STACKS)) {
     const result = setup(dir, '--yes', '--no-install', '--stack', stack, '--url', 'staging.example.com', '--provider', 'groq');
     assert.equal(result.status, 0, result.stderr);
     const read = (file) => fs.readFileSync(path.join(dir, file), 'utf8');
-    for (const line of ['.env', '.auth/', 'node_modules/']) assert.ok(read('.gitignore').split('\n').includes(line), line);
+    for (const line of ['.env', '.auth/', 'node_modules/', 'reports/']) assert.ok(read('.gitignore').split('\n').includes(line), line);
     assert.equal(JSON.parse(read('package.json')).testwhisper.stack, stack);
     assert.match(read(`ai.config.${STACKS[stack].config}`), /https:\/\/staging\.example\.com/);
     assert.match(read('.env'), /^GROQ_API_KEY=$/m);
@@ -37,14 +37,27 @@ for (const stack of Object.keys(STACKS)) {
     assert.match(workflow, /\.testwhisper\/\n\s+generated\//);
     assert.match(workflow, /--project=generated --pass-with-no-tests/);
     assert.match(workflow, /pull-requests: write/);
-    assert.ok(fs.existsSync(path.join(dir, 'practice/form.html')));
-    // The test case folder, every format sample, the notes and the help
-    for (const file of ['tests/cases/practice.md', 'tests/cases/my-first.md', 'tests/cases/README.md', 'knowledge/README.md', 'generated/README.md', 'HELP.md', 'pages/README.md', 'tests/ai/README.md', 'tests/ui/README.md', '.testwhisper/README.md', '.vscode/settings.json', '.vscode/testcases.code-snippets']) {
+    // The examples in one folder, and the practice case points at the form there
+    assert.ok(fs.existsSync(path.join(dir, 'examples/practice-form.html')));
+    assert.match(read('tests/cases/practice.md'), /baseURL: examples\/practice-form\.html/);
+    assert.match(read(`tests/ai/practice.spec.${STACKS[stack].config}`), /examples\/practice-form\.html/);
+    for (const ext of ['md', 'txt', 'feature', 'csv', 'xlsx', 'json']) {
+      assert.ok(fs.readdirSync(path.join(dir, 'examples/test-case-formats')).some((file) => file.endsWith(`.${ext}`)), ext);
+    }
+    // The test cases, the notes and one guide: HELP.md. No README.md in every folder
+    for (const file of ['tests/cases/practice.md', 'tests/cases/my-first.md', 'knowledge/app-notes.md', 'generated/.gitkeep', 'HELP.md', 'README.md', '.vscode/settings.json', '.vscode/testcases.code-snippets']) {
       assert.ok(fs.existsSync(path.join(dir, file)), file);
     }
-    for (const ext of ['md', 'txt', 'feature', 'csv', 'xlsx', 'json']) {
-      assert.ok(fs.readdirSync(path.join(dir, 'tests/cases/_examples')).some((file) => file.endsWith(`.${ext}`)), ext);
-    }
+    const readmes = fs.readdirSync(dir, { recursive: true }).map(String).filter((file) => /readme\.md$/i.test(file));
+    assert.deepEqual(readmes, ['README.md']);
+    assert.ok(!fs.existsSync(path.join(dir, 'practice')) && !fs.existsSync(path.join(dir, 'tests/cases/_examples')));
+    assert.match(read('HELP.md'), /## Project folders/);
+    // Every result goes to reports/
+    assert.match(read(`playwright.config.${STACKS[stack].config}`), /outputDir: 'reports\/test-results'/);
+    assert.match(read(`playwright.config.${STACKS[stack].config}`), /outputFolder: 'reports\/playwright-report'/);
+    assert.equal(JSON.parse(read('package.json')).scripts.report, 'npx playwright show-report reports/playwright-report');
+    assert.match(workflow, /path: \|\n\s+reports\//);
+    assert.match(workflow, /cat reports\/test-results\/testwhisper-review\.md/);
     assert.ok(fs.existsSync(path.join(dir, `tests/ai/cases.spec.${STACKS[stack].config}`)));
     const scripts = JSON.parse(read('package.json')).scripts;
     for (const name of ['test:cases', 'test:generated', 'lint:cases', 'review', 'help']) assert.ok(scripts[name], name);
@@ -58,6 +71,19 @@ test('other languages cannot be chosen, and are not announced for now', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Use one of: playwright-ts, playwright-js/);
   assert.doesNotMatch(result.stderr + result.stdout, /Coming soon/);
+});
+
+test('a second setup in a testwhisper project stops, instead of putting a copy inside it', () => {
+  const dir = path.join(temp(), 'tests');
+  assert.equal(setup(dir, '--yes', '--no-install', '--url', 'staging.example.com').status, 0);
+  const before = fs.readdirSync(dir).sort();
+  for (const again of [setup(dir, '--yes', '--no-install'), spawnSync('node', [SETUP, '--add', '--yes', '--no-install', '--url', 'staging.example.com'], { cwd: dir, encoding: 'utf8' })]) {
+    assert.equal(again.status, 1);
+    assert.match(again.stderr + again.stdout, /already a testwhisper project/);
+    assert.match(again.stderr + again.stdout, /npm i -D testwhisper@latest/);
+  }
+  assert.deepEqual(fs.readdirSync(dir).sort(), before);
+  assert.ok(!fs.existsSync(path.join(dir, 'ai-tests')));
 });
 
 test('never writes into a folder that has files', () => {
@@ -118,7 +144,7 @@ test('--add: puts testwhisper in its own folder and changes none of your files',
   // .gitignore: your lines first, then the added ones
   const ignore = fs.readFileSync(path.join(dir, '.gitignore'), 'utf8');
   assert.ok(ignore.startsWith('node_modules/\n'));
-  for (const line of ['.env.*', '.auth/', 'ai-tests/test-results/']) assert.ok(ignore.split('\n').includes(line), line);
+  for (const line of ['.env.*', '.auth/', 'ai-tests/reports/']) assert.ok(ignore.split('\n').includes(line), line);
   // Everything else is new, in ai-tests/ and one new workflow file
   const changed = git('status', '--porcelain').stdout.split('\n').filter(Boolean).map((line) => line.slice(3)).sort();
   assert.deepEqual(changed, ['.github/', '.gitignore', 'ai-tests/', 'package.json']);

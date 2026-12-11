@@ -40,13 +40,13 @@ Test data: write `<name>` (or `{name}`) in the steps and a `| name |` table unde
 
 Less typing while writing test cases: `npx testwhisper cases next <file> --line <n>` finishes or suggests a line (instant with `--quick`, using the real names of your app), `cases steps <file> --line <n> --write` writes all the steps of a test case from its title (instant and with no AI with `--quick`), and `cases page /login` learns the names on a page. The GhostCoder VS Code extension shows these as grey text and buttons.
 
-Add the reporter to group failures and list fixes in `test-results/testwhisper-review.md`:
+Add the reporter to group failures and list fixes in `testwhisper-review.md`, in Playwright's `outputDir` (`test-results/` by default, `reports/test-results/` in projects made by `npm init testwhisper`):
 
 ```ts
 reporter: [['list'], ['testwhisper/reporter']],
 ```
 
-The reporter also lists flaky tests (failed, then passed on retry), shows a screenshot for each failure, prints how many steps needed no AI, and writes each possible bug as `test-results/testwhisper-bugs.md` and `testwhisper-bugs.csv` for Jira.
+The reporter also lists flaky tests (failed, then passed on retry), shows a screenshot for each failure, prints how many steps needed no AI, and writes each possible bug as `testwhisper-bugs.md` and `testwhisper-bugs.csv` for Jira, in the same folder.
 
 ## Steps that need no AI
 
@@ -56,7 +56,7 @@ Simple steps run with the browser tools directly, without AI: `Open /login`, `Cl
 
 ```bash
 npx testwhisper secure init                       # tests/ui/security.spec + npm scripts
-npx testwhisper secure check / /login             # passive checks with an HTML report in security-report/
+npx testwhisper secure check / /login             # passive checks with an HTML report in reports/security/
 npx testwhisper secure cases tests/cases/login.md # security test cases from your functional cases
 ```
 
@@ -75,7 +75,7 @@ const report = await checkSite({ paths: ['/', '/login'] }); // baseURL from ai.c
 
 ```bash
 npx testwhisper perf init                  # tests/ui/performance.spec, perf.budget.json, npm scripts
-npx testwhisper perf check / /login        # desktop and mobile, median of 3 visits, HTML report in perf-report/
+npx testwhisper perf check / /login        # desktop and mobile, median of 3 visits, HTML report in reports/perf/
 ```
 
 `perf check` opens each page in Chromium and measures what users feel: **LCP** (main content shown), **CLS** (how much the page jumps), **TBT** (how long JavaScript blocks clicks, the lab stand-in for INP), FCP, TTFB, load time, page weight, JavaScript size and the number of requests. It also lists slow requests (over 1 s, API calls included) and the biggest files. Mobile is a mid-range phone on slow 4G (4x slower CPU), as in Lighthouse mobile. Every page gets fresh visits with no cache, and the median counts, so one slow visit does not decide the result.

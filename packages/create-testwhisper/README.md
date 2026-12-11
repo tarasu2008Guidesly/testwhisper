@@ -8,7 +8,15 @@ npm init testwhisper@latest
 
 Choose TypeScript or JavaScript, and the AI you want to use. It installs everything and checks that it works.
 
-You get a `tests/cases/` folder for test cases in plain English (Markdown, text, Gherkin, CSV, Excel, JSON, and exports from Jira, TestRail, Zephyr and Xray), a `knowledge/` folder for notes that help the AI, a `HELP.md` guide, and a `README.md` in every folder.
+You get a clear project:
+
+```
+tests/cases/   your test cases in plain English (Markdown, text, Gherkin, CSV, Excel, JSON, Jira, TestRail, Zephyr, Xray)
+tests/ui/      normal Playwright tests        tests/ai/   runs the test cases with the AI
+pages/         page objects                   knowledge/  notes that help the AI
+generated/     code written from passed cases examples/   a practice form and one sample per format
+reports/       every result, in one folder    HELP.md     one guide: "How do I…?" and every folder explained
+```
 
 Without questions: `npm init testwhisper@latest my-tests -- --yes --stack playwright-js --url https://staging.example.com`
 
@@ -20,7 +28,7 @@ All options: `npm init testwhisper@latest -- --help`
 npm init testwhisper@latest -- --add
 ```
 
-Run it in your project's folder. testwhisper goes in its own folder, `ai-tests/`, with its own Playwright config, so your files stay as they are:
+Run it in your project's folder (not in a project that already has testwhisper: that stops, and tells you how to update instead). testwhisper goes in its own folder, `ai-tests/`, with its own Playwright config, so your files stay as they are:
 
 - `package.json` only gets lines added: the `testwhisper` package and `tw:` scripts (`npm run tw:cases`, `tw:generated`, `tw:review`…). Your scripts and your Playwright version are kept.
 - `.gitignore` only gets lines added. A new `.github/workflows/testwhisper.yml` sits next to your own CI.

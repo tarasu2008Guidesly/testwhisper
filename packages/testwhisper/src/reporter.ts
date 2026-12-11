@@ -6,7 +6,8 @@ import type { Heal } from './heals';
 
 /**
  * Healing layers 5–7: after the run, problems are grouped, so 50 failures from one renamed button are one line.
- * Prints a short summary and writes test-results/testwhisper-review.md for the person who reviews.
+ * Prints a short summary and writes testwhisper-review.md for the person who reviews, in Playwright's outputDir
+ * (test-results/ by default, reports/test-results/ in new projects).
  * Add it in playwright.config: reporter: [['list'], ['testwhisper/reporter']]
  */
 type Found = Problem & { count: number; tests: string[] };
@@ -86,8 +87,8 @@ export default class TestwhisperReporter implements Reporter {
       lines.push(`## ${KINDS[kind].title}`, '', `_${KINDS[kind].todo}_`, '');
       for (const p of group) {
         lines.push(`- **${p.step}** on \`${p.page}\` (${p.count} failure${p.count > 1 ? 's' : ''})`, `  - ${p.reason.replace(/\n/g, ' ')}`, `  - File: \`${p.file}\``, `  - Tests: ${p.tests.join('; ')}`);
-        // The review file is in test-results/, next to the screenshots
-        if (p.screenshot) lines.push(`  - Screenshot: ![page when it failed](${p.screenshot.replace(/^test-results\//, '')})`);
+        // The review file is in the output folder, next to the screenshots: the link is relative to it
+        if (p.screenshot) lines.push(`  - Screenshot: ![page when it failed](${path.relative(this.outputDir, path.resolve(this.rootDir, p.screenshot)).replace(/\\/g, '/')})`);
       }
       lines.push('');
     }
@@ -125,7 +126,7 @@ export default class TestwhisperReporter implements Reporter {
       lines.splice(3, 0, usage, '');
     }
 
-    const file = path.join(this.rootDir, 'test-results', 'testwhisper-review.md');
+    const file = path.join(this.outputDir, 'testwhisper-review.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, lines.join('\n'));
     print.push(`Full list: ${path.relative(process.cwd(), file) || file}`);
@@ -134,7 +135,7 @@ export default class TestwhisperReporter implements Reporter {
 
   /** Bug reports a person can paste into Jira, or import as CSV */
   private writeBugs(bugs: Found[]): string {
-    const dir = path.join(this.rootDir, 'test-results');
+    const dir = this.outputDir;
     fs.mkdirSync(dir, { recursive: true });
     const report = (p: Found) => {
       const data = p.row ? Object.entries(p.row).map(([key, value]) => `${key} = ${value}`).join(', ') : '';

@@ -275,7 +275,6 @@ function writeProject(dir, answers) {
   };
   copyTemplate('shared', dir);
   copyTemplate(id, dir);
-  copyTemplate('practice', path.join(dir, 'practice'));
   const name = path.basename(dir).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[._-]+/, '') || 'ui-tests';
   write('.gitignore', gitignore);
   write('package.json', packageJson(name, id, engineVersion(dir)));
@@ -316,6 +315,7 @@ async function main() {
   const dir = path.resolve(positionals[0] ?? (await ask('Folder for the new project', 'ui-tests')));
   const present = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name !== '.git') : [];
   if (present.length) {
+    if (testwhisperProject(dir)) alreadySetUp(dir);
     if (fs.existsSync(path.join(dir, 'package.json')) && prompt && (await yesNo(`${dir} already has a project. Add testwhisper to it, in its own folder, without changing your files?`, true))) return addToProject(dir);
     stop(`The folder ${dir} is not empty. Choose a new folder, so nothing is overwritten.\n   To add testwhisper to the project in it: npm init testwhisper@latest -- --add`);
   }
@@ -388,6 +388,24 @@ function nextSteps(dir, id, ready, opened = false) {
 
 // ---------------------------------------------------------------- add to an existing project
 
+/** A folder that already has testwhisper: setting it up again would put a second copy inside it */
+function testwhisperProject(dir) {
+  if (['ai.config.ts', 'ai.config.js', 'ai.config.mjs'].some((file) => fs.existsSync(path.join(dir, file)))) return true;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    return 'testwhisper' in pkg || 'testwhisper' in { ...pkg.dependencies, ...pkg.devDependencies };
+  } catch {
+    return false;
+  }
+}
+
+function alreadySetUp(dir) {
+  stop(`${dir} is already a testwhisper project, so nothing was added.
+   To get the newest version:  npm i -D testwhisper@latest
+   To check that it works:     npx testwhisper doctor
+   For a separate new project, choose an empty folder:  npm init testwhisper@latest my-new-tests`);
+}
+
 const PLAYWRIGHT_CONFIGS = ['playwright.config.ts', 'playwright.config.js', 'playwright.config.mjs', 'playwright.config.cjs', 'playwright.config.mts', 'playwright.config.cts'];
 
 /**
@@ -404,6 +422,7 @@ async function addToProject(root) {
   } catch (error) {
     stop(`package.json could not be read: ${error.message}`);
   }
+  if (testwhisperProject(root)) alreadySetUp(root);
   const folder = flags.folder ?? 'ai-tests';
   if (!/^[\w.-]+$/.test(folder)) stop(`"${folder}" is not a folder name. Use letters, numbers, - or _.`);
   const sub = path.join(root, folder);
@@ -484,7 +503,6 @@ async function addToProject(root) {
   try {
   copyTemplate('shared', sub);
   copyTemplate(stack, sub);
-  copyTemplate('practice', path.join(sub, 'practice'));
   // Your project has its own page objects and normal tests: the samples are left out
   for (const own of ['pages', 'tests/ui', 'tsconfig.json']) fs.rmSync(path.join(sub, own), { recursive: true, force: true });
   const configFile = path.join(sub, `playwright.config.${ext}`);

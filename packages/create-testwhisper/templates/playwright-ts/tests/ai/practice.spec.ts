@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { test, expect } from 'testwhisper';
 
 // A form on your own computer, so you can try the AI without any website
-const FORM = pathToFileURL(path.join(__dirname, '../../practice/form.html')).href;
+const FORM = pathToFileURL(path.join(__dirname, '../../examples/practice-form.html')).href;
 test.use({ aiOptions: { baseURL: FORM, allowFormSubmit: true } });
 
 test('the AI fills in a form', async ({ page, ai }) => {

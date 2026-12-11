@@ -89,9 +89,8 @@ node_modules/
 # Cache of the notes search. Made again when needed
 .testwhisper/knowledge-index.json
 
-# Results
-test-results/
-playwright-report/
+# Results of every run: test results, Playwright report, security and page speed reports
+reports/
 
 # Editors and computers
 .idea/
@@ -123,27 +122,27 @@ UI tests with ${stack.title} and AI. Made with testwhisper.
 
 ## Where things are
 
-| Place | What it is for |
-|---|---|
-| \`${config}\` | The website, the AI model and what the AI may do |
-| \`.env\` | Keys and passwords. Never in git |
-| \`HELP.md\` | **How do I…?** Start here when you are not sure |
-| \`tests/cases/\` | **Your test cases in plain English**: .md, .txt, .feature, .csv, .tsv, .xlsx, .json |
-| \`knowledge/\` | Notes about your application that help the AI |
-| \`generated/\` | Playwright code written from passed test cases |
-| \`pages/\` | One file per page of your website |
-| \`tests/ui/\`, \`tests/ai/\` | Normal tests and AI tests in code |
-| \`practice/\` | A form on your own computer, to try the AI |
-| \`.vscode/\` | Shortcuts for writing test cases in VS Code: type \`tc\` and press Tab |
-| \`.testwhisper/\` | Saved AI steps and fixes. Commit them: later runs need no AI |
-
-Every folder has a \`README.md\` that says what to put in it.
-| \`.github/workflows/tests.yml\` | GitHub Actions, if you chose it |
+\`\`\`
+tests/
+  cases/        ★ your test cases in plain English (.md, .txt, .feature, .csv, .xlsx, .json)
+  ui/           normal Playwright tests, no AI (security and page speed specs go here too)
+  ai/           runs the test cases with the AI: you do not need to change it
+pages/          page objects for the normal tests
+knowledge/      notes about your application that help the AI
+generated/      Playwright code written from passed test cases (do not edit)
+examples/       the practice form, and one sample of each test case format
+reports/        results of every run (not in git)
+.testwhisper/   steps and fixes the AI saved: commit them, later runs need no AI
+${config.padEnd(15)} the website, the AI model and what the AI may do
+.env            keys and passwords, never in git
+.github/        GitHub Actions, if you chose it
+HELP.md         ★ "How do I…?" with a guide to every folder: start here
+\`\`\`
 
 ## Good to know
 
 - Write what a user would do, with the names on the screen: \`Type "Sam" in Full Name. Click Save.\`
-- A failed test says if it looks like a **bug** or a **test that needs an update**. The list is in \`test-results/testwhisper-review.md\`.
+- A failed test says if it looks like a **bug** or a **test that needs an update**. The list is in \`reports/test-results/testwhisper-review.md\`.
 - Let the AI do the steps, and let normal code check the result.
 - The AI only uses the website in \`${config}\`. It cannot pay, delete an account, or see your passwords.
 - Forms are sent only with \`allowFormSubmit\`, and orders only with \`allowOrders\`. Use those on a test site.
@@ -166,14 +165,13 @@ export function workflow(stackId, provider, model) {
         with:
           name: ${name}
           path: |
-            playwright-report/
-            test-results/${extra}
+            reports/${extra}
           if-no-files-found: ignore`;
   // The steps the AI saved and the fixes it found. Without this they are lost when the job ends.
   const keepFixes = [
     `- name: Show the testwhisper review on the run page
         if: always()
-        run: cat test-results/testwhisper-review.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true`,
+        run: cat reports/test-results/testwhisper-review.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true`,
     upload('ai-results', '\n            .testwhisper/\n            generated/'),
     `- name: Open a pull request with the new steps and fixes
         if: always()
@@ -190,7 +188,7 @@ export function workflow(stackId, provider, model) {
           git push origin "$branch"
           echo "Steps the AI saved and fixes it found. Check them, then merge so the next runs need less AI." > /tmp/pr.md
           echo >> /tmp/pr.md
-          cat test-results/testwhisper-review.md >> /tmp/pr.md 2>/dev/null || true
+          cat reports/test-results/testwhisper-review.md >> /tmp/pr.md 2>/dev/null || true
           gh pr create --title "testwhisper: review AI fixes (run \${{ github.run_number }})" --body-file /tmp/pr.md \\
             || echo "::warning::Could not open the pull request. In GitHub: Settings > Actions > General > allow GitHub Actions to create pull requests. The fixes are in the ai-results download."`,
   ];
@@ -248,7 +246,7 @@ export function addWorkflow(stackId, provider, model, folder) {
     .replace('run: npx testwhisper guard', 'run: npx testwhisper guard\n        working-directory: .')
     .replace(`      - run: ${stack.ui}\n\n`, '')
     .replace('  # Runs on every push and pull request. No AI, so a red result is a real problem.\n  ui:', '  # Runs on every push and pull request: the code written from passed test cases. No AI.\n  generated:')
-    .replace(/^ {12}(playwright-report|test-results|\.testwhisper|generated)\//gm, `            ${folder}/$1/`);
+    .replace(/^ {12}(reports|\.testwhisper|generated)\//gm, `            ${folder}/$1/`);
 }
 
 /** Lines added to an existing .gitignore. Your lines are kept. */
@@ -259,8 +257,7 @@ export function addGitignore(folder) {
 .env.*
 !.env.example
 .auth/
-${folder}/test-results/
-${folder}/playwright-report/
+${folder}/reports/
 ${folder}/.testwhisper/knowledge-index.json
 `;
 }
@@ -273,7 +270,7 @@ export function addScripts(folder) {
     'tw:ai': `playwright test ${config} --project=ai`,
     'tw:generated': `playwright test ${config} --project=generated --pass-with-no-tests`,
     'tw:failed': `playwright test ${config} --last-failed`,
-    'tw:report': `playwright show-report ${folder}/playwright-report`,
+    'tw:report': `playwright show-report ${folder}/reports/playwright-report`,
     'tw:review': `cd ${folder} && testwhisper review`,
     'tw:doctor': `cd ${folder} && testwhisper doctor`,
     'tw:help': `cd ${folder} && testwhisper help`,

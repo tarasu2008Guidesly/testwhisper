@@ -41,3 +41,16 @@ export function ignoreFolder(dir: string, folder: string) {
   if (new RegExp(`^/?${folder}/?\\s*$`, 'm').test(text)) return;
   fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${folder}/\n`);
 }
+
+/** Where a report goes: reports/<name> in projects that keep every result in reports/, else <name>-report */
+export function reportFolder(dir: string, name: 'security' | 'perf'): string {
+  const config = ['playwright.config.ts', 'playwright.config.js', 'playwright.config.mjs'].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
+  const usesReports = fs.existsSync(path.join(dir, 'reports')) || (config ? /['"]reports\//.test(fs.readFileSync(config, 'utf8')) : false);
+  return usesReports ? path.join('reports', name) : `${name}-report`;
+}
+
+/** True when the project already ignores the whole reports/ folder */
+export function reportsIgnored(dir: string): boolean {
+  const file = path.join(dir, '.gitignore');
+  return fs.existsSync(file) && /^\/?reports\/?\s*$/m.test(fs.readFileSync(file, 'utf8'));
+}

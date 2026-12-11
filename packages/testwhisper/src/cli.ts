@@ -17,6 +17,8 @@ const HELP = `testwhisper <command>
   secure check        Security checks of your test site (OWASP Top 10, read-only)
   secure cases <f>    Write security test cases from your functional test cases
   secure              All "secure" commands
+  perf check          Page speed of your test site: Core Web Vitals, desktop and mobile
+  perf                All "perf" commands
   help                Show the "How do I…" guide (HELP.md)
 `;
 
@@ -46,6 +48,9 @@ async function main(): Promise<number> {
     case 'secure':
     case 'security':
       return (await import('./secure/cli.js')).runSecure(dir, flags);
+    case 'perf':
+    case 'performance':
+      return (await import('./perf/cli.js')).runPerfCli(dir, flags);
     case 'help':
     case '--help':
       return showHelp(dir);

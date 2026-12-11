@@ -253,7 +253,7 @@ test('secure init adds a spec, npm scripts and ignores the report; check fails o
   expect(init.status, init.stderr).toBe(0);
   expect(fs.readFileSync(path.join(dir, 'tests/security/security.spec.ts'), 'utf8')).toContain("from 'testwhisper/security'");
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
-  expect(pkg.scripts).toMatchObject({ test: 'playwright test', secure: 'testwhisper secure check', 'test:security': 'playwright test tests/security' });
+  expect(pkg.scripts).toMatchObject({ test: 'playwright test', secure: 'testwhisper secure check', 'test:security': 'playwright test --grep @security' });
   expect(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8')).toContain('security-report/');
   // Running it again changes nothing
   expect(run('secure', 'init').stdout).toContain('already exists');

@@ -192,6 +192,17 @@ Move the file from `generated/` to `tests/ui/`, then change it like any Playwrig
 ### Does a green report mean the site is secure?
 No. The report lists what it does not cover: pages behind a login, one user opening another user's data, typing attack text, business rules and your own packages. Run the security test cases for those, and keep your yearly penetration test.
 
+## Page speed
+
+### How do I check how fast my pages are?
+`npx testwhisper perf init` once, then `npm run perf`. Each page opens in Chromium on desktop and on a slow phone (4G), three times, and the median counts. You get LCP, CLS and Total Blocking Time (the Core Web Vitals), first paint, first byte, load time, page weight and slow requests. Open `perf-report/index.html` for the report. More pages: `npx testwhisper perf check / /login /products`.
+
+### When does a page fail?
+With Google's limits: "good" passes, "needs work" is a warning, "poor" fails (for example LCP over 4 s). For your own limits, write them in `perf.budget.json`, for example `{ "lcp": 2000, "pages": { "/checkout": { "lcp": 3000 } } }`. In CI: `npm run test:perf`.
+
+### Can I measure a page behind the login?
+Yes, in a test: log in first, then `const metrics = await measurePage(page, '/account')` from `testwhisper/performance`, and `checkBudgets(metrics)`.
+
 ## Team and safety
 
 ### What do I commit to git?

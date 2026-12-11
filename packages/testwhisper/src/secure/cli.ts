@@ -5,6 +5,7 @@ import { findConfigFile, loadConfig } from '../config';
 import { runChecks } from './checks';
 import { writeSecurityCases } from './cases';
 import { printReport, writeReport } from './report';
+import { addScripts, ignoreFolder, specFile } from '../init-files';
 
 export const SECURE_HELP = `testwhisper secure <command>     Security testing for QA (OWASP Top 10:2025)
 
@@ -16,7 +17,7 @@ export const SECURE_HELP = `testwhisper secure <command>     Security testing fo
   cases <file>                 Write security test cases from your functional cases (rules + AI)
   cases <file> --no-ai         ...with the rules only: instant and offline
   cases <file> --count 8       ...ask the AI for about 8 extra cases. --out <file> to choose the file
-  init                         Add tests/security/security.spec and the npm scripts "secure" and "test:security"
+  init                         Add the security spec (tests/ui/security.spec) and the npm scripts "secure" and "test:security"
 `;
 
 export async function runSecure(dir: string, args: string[]): Promise<number> {
@@ -78,28 +79,25 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
     }
 
     case 'init': {
-      const ts = fs.existsSync(path.join(dir, 'tsconfig.json')) || fs.existsSync(path.join(dir, 'playwright.config.ts'));
-      const file = path.join(dir, 'tests', 'security', `security.spec.${ts ? 'ts' : 'js'}`);
-      if (fs.existsSync(file) && !values.force) console.log(`${path.relative(dir, file)} already exists (--force to replace it).`);
+      const { file, ts } = specFile(dir, 'security');
+      // 0.4.x put the spec in tests/security/, which projects made by create-testwhisper do not run: move it
+      const old = path.join(dir, 'tests', 'security', `security.spec.${ts ? 'ts' : 'js'}`);
+      if (old !== file && fs.existsSync(old) && !fs.existsSync(file)) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.renameSync(old, file);
+        try {
+          fs.rmdirSync(path.dirname(old)); // only when empty: security test cases may live there too
+        } catch {}
+        console.log(`✅ Moved ${path.relative(dir, old)} to ${path.relative(dir, file)}, where Playwright runs it`);
+      } else if (fs.existsSync(file) && !values.force) console.log(`${path.relative(dir, file)} already exists (--force to replace it).`);
       else {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, specTemplate(ts));
         console.log(`✅ ${path.relative(dir, file)}`);
       }
-      const pkgFile = path.join(dir, 'package.json');
-      if (fs.existsSync(pkgFile)) {
-        const text = fs.readFileSync(pkgFile, 'utf8');
-        const pkg = JSON.parse(text);
-        pkg.scripts ??= {};
-        const added = Object.entries({ secure: 'testwhisper secure check', 'test:security': 'playwright test tests/security' }).filter(([key]) => !pkg.scripts[key]);
-        for (const [key, value] of added) pkg.scripts[key] = value;
-        if (added.length) {
-          const indent = text.match(/^\s+(?=")/m)?.[0] ?? '  ';
-          fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, indent)}\n`);
-          console.log(`✅ package.json: added ${added.map(([key]) => `"${key}"`).join(' and ')}`);
-        }
-      }
-      ignoreReport(dir);
+      const changed = addScripts(dir, { secure: 'testwhisper secure check', 'test:security': 'playwright test --grep @security' }, { 'test:security': 'playwright test tests/security' });
+      if (changed.length) console.log(`✅ package.json: ${changed.map((key) => `"${key}"`).join(' and ')}`);
+      ignoreFolder(dir, 'security-report');
       console.log('\nNext:\n  npm run secure          quick check with an HTML report\n  npm run test:security   the same checks as Playwright tests (for CI)\n  npx testwhisper secure cases tests/cases/<file>.md   security test cases');
       return 0;
     }
@@ -108,14 +106,6 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
       console.log(SECURE_HELP);
       return command && command !== 'help' ? 1 : 0;
   }
-}
-
-/** The HTML report changes on every run: keep it out of git. */
-function ignoreReport(dir: string) {
-  const file = path.join(dir, '.gitignore');
-  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  if (/^\/?security-report\/?$/m.test(text)) return;
-  fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}security-report/\n`);
 }
 
 export function specTemplate(ts: boolean): string {

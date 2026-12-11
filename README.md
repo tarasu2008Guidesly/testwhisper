@@ -66,6 +66,7 @@ It asks a few questions, installs everything, and checks that it works. You need
 - **`healClick`**: a normal click. If the element was renamed, the AI finds it and the report tells you to update the locator.
 - **Saved steps**: steps that worked are saved in your project and repeated without AI. If a step breaks, the AI takes over.
 - **Security checks (OWASP Top 10:2025)**: `npx testwhisper secure check` reads your test site and reports headers, cookies, CORS, public secret files, stack traces, mixed content and old libraries, grouped by OWASP category, with an HTML report. Nothing is typed or attacked. `secure cases` turns your functional test cases into security test cases (wrong password 10 times, script text in fields, another user's ID). `secure init` adds them to CI as Playwright tests.
+- **Page speed (Core Web Vitals)**: `npx testwhisper perf check` measures LCP, CLS and blocking time on desktop and on a slow phone, lists slow requests, and fails pages that are "poor" or over your budget (`perf.budget.json`). `perf init` adds it to CI as Playwright tests.
 - **`doctor`**: checks your computer, keys and model, and says how to fix problems.
 
 ## Safe by default

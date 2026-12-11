@@ -51,7 +51,7 @@ The reporter also lists flaky tests (failed, then passed on retry), shows a scre
 ## Security checks (OWASP Top 10:2025)
 
 ```bash
-npx testwhisper secure init                       # tests/security/security.spec + npm scripts
+npx testwhisper secure init                       # tests/ui/security.spec + npm scripts
 npx testwhisper secure check / /login             # passive checks with an HTML report in security-report/
 npx testwhisper secure cases tests/cases/login.md # security test cases from your functional cases
 ```
@@ -66,6 +66,31 @@ The report always lists what the checks do **not** cover (pages behind a login, 
 import { checkSite } from 'testwhisper/security';
 const report = await checkSite({ paths: ['/', '/login'] }); // baseURL from ai.config
 ```
+
+## Page speed (Core Web Vitals)
+
+```bash
+npx testwhisper perf init                  # tests/ui/performance.spec, perf.budget.json, npm scripts
+npx testwhisper perf check / /login        # desktop and mobile, median of 3 visits, HTML report in perf-report/
+```
+
+`perf check` opens each page in Chromium and measures what users feel: **LCP** (main content shown), **CLS** (how much the page jumps), **TBT** (how long JavaScript blocks clicks, the lab stand-in for INP), FCP, TTFB, load time, page weight, JavaScript size and the number of requests. It also lists slow requests (over 1 s, API calls included) and the biggest files. Mobile is a mid-range phone on slow 4G (4x slower CPU), as in Lighthouse mobile. Every page gets fresh visits with no cache, and the median counts, so one slow visit does not decide the result.
+
+Google's limits decide by default: "good" passes, "needs work" is a warning, "poor" fails. Set your own in `perf.budget.json`; a value over your budget fails:
+
+```json
+{ "lcp": 2000, "tbt": 300, "pages": { "/checkout": { "lcp": 3000 } } }
+```
+
+In your own tests, also after a login:
+
+```ts
+import { measurePage, checkBudgets } from 'testwhisper/performance';
+const metrics = await measurePage(page, '/checkout', { device: 'mobile' });
+expect(checkBudgets(metrics).filter((c) => c.status === 'fail')).toEqual([]);
+```
+
+This is page speed for one user, not a load test with many users. The report says so.
 
 ## Settings: `ai.config.ts`, `.js` or `.json`
 
@@ -129,5 +154,7 @@ import { lintCases, writeCases, completeCases, suggestNext } from 'testwhisper';
 | `npx testwhisper cases next <file> --line <n>` | The next line at the cursor, for editors and plugins (`--json`; `--stdin` for unsaved text). GhostCoder uses it for ghost text in `.md` test cases |
 | `npx testwhisper secure check [page…]` | Passive security checks of the test site, with an HTML report (`--url`, `--strict`, `--json`) |
 | `npx testwhisper secure cases <file>` | Security test cases from functional cases (`--no-ai`, `--count 8`) |
-| `npx testwhisper secure init` | Adds `tests/security/security.spec` and the npm scripts `secure` and `test:security` |
+| `npx testwhisper secure init` | Adds `tests/ui/security.spec` and the npm scripts `secure` and `test:security` |
+| `npx testwhisper perf check [page…]` | Page speed: Core Web Vitals on desktop and mobile, with an HTML report (`--desktop`, `--mobile`, `--runs`, `--strict`) |
+| `npx testwhisper perf init` | Adds `tests/ui/performance.spec`, `perf.budget.json` and the npm scripts `perf` and `test:perf` |
 | `npx testwhisper help` | The commands, and the questions in your `HELP.md` |

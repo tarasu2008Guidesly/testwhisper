@@ -1,7 +1,7 @@
 {
   "name": "testwhisper",
-  "version": "0.4.1",
-  "description": "Write Playwright tests in plain English, and check the security of your test site. Safe AI browser tools with a local Ollama model or the AI service you choose.",
+  "version": "0.5.0",
+  "description": "Write Playwright tests in plain English, and check the security and page speed of your test site. Safe AI browser tools with a local Ollama model or the AI service you choose.",
   "keywords": [
     "testing",
     "qa",
@@ -16,7 +16,9 @@
     "gherkin",
     "security",
     "owasp",
-    "security-testing"
+    "security-testing",
+    "performance",
+    "core-web-vitals"
   ],
   "license": "MIT",
   "homepage": "https://github.com/tarasu2008Guidesly/testwhisper#readme",
@@ -38,6 +40,9 @@
       ],
       "reporter": [
         "dist/reporter.d.ts"
+      ],
+      "performance": [
+        "dist/perf/index.d.ts"
       ]
     }
   },
@@ -54,6 +59,10 @@
     "./security": {
       "types": "./dist/secure/index.d.ts",
       "default": "./dist/secure/index.js"
+    },
+    "./performance": {
+      "types": "./dist/perf/index.d.ts",
+      "default": "./dist/perf/index.js"
     }
   },
   "bin": {

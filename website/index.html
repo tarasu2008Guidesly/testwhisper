@@ -25,6 +25,7 @@
 <a href="#how">How it works</a>
 <a href="#features">Features</a>
 <a href="#healing">Self-healing</a>
+<a href="#security">Security</a>
 <a href="#install">Install</a>
 <a href="#faq">FAQ</a>
 <a class="btn pri" href="#install">Get started</a>
@@ -166,6 +167,45 @@ QA-2,Change name,Open /account,
 </section>
 
 <style>
+.secgrid{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.secgrid>.win{flex:1 1 480px}.secgrid>.cards{flex:1 1 360px;display:flex;flex-direction:column;gap:14px}
+.f{color:#F87171}.w{color:#FBBF24}.p{color:var(--green)}.dim{color:#7F89AC}
+.honest{margin-top:22px;border-left:3px solid var(--teal);background:var(--card);border-radius:10px;padding:14px 18px;color:var(--soft);font-size:15px}
+</style>
+<section id="security" class="wrap sec">
+<div class="kicker">Security · OWASP Top 10:2025</div>
+<h2>Security testing QA can run every sprint</h2>
+<p class="lead">QA already tests logins, forms and sessions. testwhisper turns that into security testing: read-only checks of your test site, and security test cases written from your functional ones. No security tools to wire together, and results in QA language.</p>
+<div class="secgrid">
+<div class="win" role="img" aria-label="Example output of npx testwhisper secure check">
+<div class="bar"><div class="dots"><i></i><i></i><i></i></div><span class="mono">npx testwhisper secure check / /login</span><span></span></div>
+<div class="pane"><pre class="mono"><span class="dim">🔒 Security checks for https://staging.shop.test</span>
+
+A01 Broken Access Control
+  <span class="p">✅</span> CORS does not trust any website
+A02 Security Misconfiguration
+  <span class="f">❌</span> Secret files are not public (.env, .git)
+      <span class="dim">Anyone can download: /.env</span>
+  <span class="w">⚠️</span>  Server does not reveal its software and version
+A05 Injection
+  <span class="f">❌</span> Content-Security-Policy header
+A07 Authentication Failures
+  <span class="f">❌</span> Cookies use Secure, HttpOnly and SameSite
+      <span class="dim">Cookie "session_id": no HttpOnly on a login cookie</span>
+
+<span class="f">3 failed</span>, <span class="w">2 warnings</span>, <span class="p">11 passed</span>.
+<span class="dim">📄 Report: security-report/index.html</span></pre></div>
+</div>
+<div class="cards">
+<div class="card"><h3 style="margin-top:0">Read-only checks</h3><p><code class="c-s">npm run secure</code> reads your test site, about 15 requests, and checks HTTPS, security headers, cookie flags, CORS, public <code class="c-s">.env</code> and <code class="c-s">.git</code> files, stack traces, mixed content and old JavaScript libraries. Nothing is typed, sent or attacked. Every result is decided by code, not by the AI.</p></div>
+<div class="card"><h3 style="margin-top:0">Security test cases</h3><p><code class="c-s">npx testwhisper secure cases login.md</code> writes the abuse cases for your features: wrong password 10 times, script and SQL text in fields, another user's ID in the address, negative quantities. With your real field and button names, tagged by OWASP category.</p></div>
+<div class="card"><h3 style="margin-top:0">In every pull request</h3><p><code class="c-s">npx testwhisper secure init</code> adds one Playwright test per check. <code class="c-s">npm run test:security</code> fails the build on a real problem, and warnings appear in the report.</p></div>
+</div>
+</div>
+<div class="honest"><b style="color:#fff">Honest about what it covers.</b> Every report lists what the checks do not test: pages behind a login, one user opening another user's data, typing attack text, business rules and your own packages. A green report means these checks passed, not that the site is secure. It catches the common mistakes every sprint, so your yearly penetration test finds fewer basic ones.</div>
+</section>
+
+<style>
 .inst{background:var(--card);border:1px solid #263063;border-radius:20px;padding:clamp(24px,4vw,40px);display:flex;flex-wrap:wrap;gap:40px}
 .inst>div{flex:1 1 360px}.inst ol{flex:1 1 480px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:16px}
 .inst li{display:flex;gap:14px}
@@ -209,6 +249,7 @@ QA-2,Change name,Open /account,
 <kbd>npm run test:failed</kbd><span>Only the tests that failed last time</span>
 <kbd>npm run lint:cases</kbd><span>Check your test cases against the rules, no AI</span>
 <kbd>npm run test:ui</kbd><span>Normal Playwright tests, fast and parallel</span>
+<kbd>npm run secure</kbd><span>Security checks of your test site, with a report</span>
 <kbd>npm run review</kbd><span>Accept or reject the steps the AI fixed</span>
 <kbd>npm run doctor</kbd><span>Check that everything is ready, and how to fix it</span>
 <kbd>npm run help</kbd><span>"How do I…?" answers from HELP.md</span>
@@ -325,6 +366,7 @@ const features = [
   ['<path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 15h8"/>', 'Jira-ready bug reports', 'Each possible bug comes with steps to reproduce, expected and actual results and a screenshot, as text and as a CSV for Jira.'],
   ['<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>', 'Flaky tests told apart', 'A slow page is tried again before any AI. A test that fails, then passes on retry, is marked flaky, not a bug. npm run test:failed reruns only failures.'],
   ['<path d="M12 5v14M5 12h14"/>', 'Add it to your project', 'npm init testwhisper@latest -- --add puts it in its own folder. Your config, tests and page objects stay as they are, and you see the plan first.'],
+  ['<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>', 'Security checks (OWASP Top 10)', 'Read-only checks of your test site with an HTML report, and security test cases written from your functional ones. One Playwright test per check for CI.'],
   ['<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 'Guardrails', 'Allowed sites only, payments and account deletion always blocked, secrets typed without being seen.'],
   ['<path d="m4 17 6-6-6-6M12 19h8"/>', 'AI inside normal tests', 'ai(), ai.extract(), ai.observe() and healClick() as Playwright fixtures. Let the AI act and let expect decide.'],
   ['<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>', 'Any AI model', 'Ollama by default, or Groq, OpenAI, Gemini, Anthropic Claude, OpenRouter and any OpenAI-compatible service.'],
@@ -356,6 +398,8 @@ const faq = [
   ['I don\'t have Ollama. What happens?', 'The setup asks: install Ollama now (with winget on Windows, Homebrew on Mac, or the official script on Linux), use a cloud AI instead, or skip. It then starts Ollama and lists the models with their size.'],
   ['Can it help me write the test cases?', 'Yes. npm run lint:cases checks them with simple rules, without AI: missing checks, vague results, passwords in the file, duplicates. npx testwhisper cases new writes test cases from acceptance criteria, and cases complete adds the negative and boundary cases that are missing, marked for your review.'],
   ['Can I raise a Jira bug from a failure?', 'Yes. Each possible bug is written to test-results/testwhisper-bugs.md, ready to paste, and to testwhisper-bugs.csv for Jira\'s CSV import, with the steps, expected and actual results and a screenshot.'],
+  ['Does it test security?', 'Yes, the part QA can own. npx testwhisper secure check reads your test site and reports security headers, cookies, CORS, public secret files, stack traces and old libraries, grouped by the OWASP Top 10:2025. secure cases writes security test cases from your functional test cases. Run secure init once to add the npm scripts.'],
+  ['Is it a penetration test?', 'No. The checks only read pages: nothing is typed, sent or attacked, so they are safe for every pull request on a test site. Each report lists what it does not cover. Use it every sprint, and keep a penetration test for the deep work.'],
   ['Does it work in CI?', 'Yes. The project comes with a GitHub Actions workflow. The AI tests run every night and send the new steps and fixes back as a pull request for you to review. The generated code runs on every push, with no AI.'],
 ];
 document.getElementById('qa').innerHTML = faq.map(([q, a]) => `<details><summary>${q}<i aria-hidden="true">+</i></summary><p>${a}</p></details>`).join('');

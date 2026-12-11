@@ -181,6 +181,17 @@ Move the file from `generated/` to `tests/ui/`, then change it like any Playwrig
 
 ---
 
+## Security
+
+### How do I check the security of my test site?
+`npx testwhisper secure init` once, then `npm run secure`. It only reads pages (about 15 requests): nothing is typed, sent or attacked. Open `security-report/index.html` for the report, grouped by the OWASP Top 10. Add more pages: `npx testwhisper secure check / /login /signup`. In CI: `npm run test:security` (one Playwright test per check).
+
+### Can it write security test cases?
+`npx testwhisper secure cases tests/cases/login.md` writes `tests/security/login.security.md`: wrong password 10 times, SQL and script text in fields, another user's ID in the address, negative quantities and more, with the names of your fields and buttons. Review them. Cases tagged `@manual` need a person; move the others to `tests/cases/` to run them with the AI. `--no-ai` uses only the rules.
+
+### Does a green report mean the site is secure?
+No. The report lists what it does not cover: pages behind a login, one user opening another user's data, typing attack text, business rules and your own packages. Run the security test cases for those, and keep your yearly penetration test.
+
 ## Team and safety
 
 ### What do I commit to git?

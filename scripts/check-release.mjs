@@ -15,6 +15,8 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWED_HOSTS = [
   'github.com',
   'localhost', '127.0.0.1', 'example.com', 'staging.example.com', 'playwright.dev',
+  // Reserved names used by the security checks: a fake origin for the CORS check, and the cloud metadata address of the SSRF test case
+  'example.org', 'testwhisper.invalid', '169.254.169.254',
   'api.groq.com', 'console.groq.com', 'api.openai.com', 'platform.openai.com', 'generativelanguage.googleapis.com', 'aistudio.google.com',
   'api.anthropic.com', 'console.anthropic.com', 'openrouter.ai', 'ollama.com', 'nodejs.org',
 ];

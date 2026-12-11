@@ -48,6 +48,25 @@ reporter: [['list'], ['testwhisper/reporter']],
 
 The reporter also lists flaky tests (failed, then passed on retry), shows a screenshot for each failure, prints how many steps needed no AI, and writes each possible bug as `test-results/testwhisper-bugs.md` and `testwhisper-bugs.csv` for Jira.
 
+## Security checks (OWASP Top 10:2025)
+
+```bash
+npx testwhisper secure init                       # tests/security/security.spec + npm scripts
+npx testwhisper secure check / /login             # passive checks with an HTML report in security-report/
+npx testwhisper secure cases tests/cases/login.md # security test cases from your functional cases
+```
+
+`secure check` only reads pages (about 15 GET requests). Nothing is typed, sent or attacked, so it is safe for every pull request on a test site. It checks HTTPS and the HTTP redirect, security headers (HSTS, CSP, nosniff, clickjacking, Referrer-Policy), software versions in headers, cookie flags (Secure, HttpOnly, SameSite), CORS, public secret files (`.env`, `.git`), stack traces and SQL errors on error pages, mixed content, password forms, unpinned third-party scripts and old JavaScript libraries. Each result is decided by code, not by the AI, and is grouped by OWASP category. Requests go only to `allowedHosts`, also after a redirect. The exit code is 1 when a check fails (`--strict`: also on warnings).
+
+`secure cases` writes `tests/security/<name>.security.md` in the normal test case format: rules first (logins, forms, uploads, IDs in addresses, carts, sign-up and reset, links), then extra cases from the AI, checked before they are kept (`--no-ai` for rules only). Each case is tagged `@security` and its category, for example `@A07`. Cases tagged `@manual` need a person (DevTools, a second account, an email or a file).
+
+The report always lists what the checks do **not** cover (pages behind a login, IDOR, typing attack text, business rules, your own packages). A green report means these checks passed, not that the site is secure.
+
+```ts
+import { checkSite } from 'testwhisper/security';
+const report = await checkSite({ paths: ['/', '/login'] }); // baseURL from ai.config
+```
+
 ## Settings: `ai.config.ts`, `.js` or `.json`
 
 | Setting | Default | What it does |
@@ -108,4 +127,7 @@ import { lintCases, writeCases, completeCases, suggestNext } from 'testwhisper';
 | `npx testwhisper cases new <name> --from ticket.txt` | Writes `tests/cases/<name>.md` from acceptance criteria with the AI (`--ac "<text>"`, `--count 8`) |
 | `npx testwhisper cases complete <file>` | Writes the steps of test cases that have only a title, and adds missing negative and boundary cases (`--dry-run`) |
 | `npx testwhisper cases next <file> --line <n>` | The next line at the cursor, for editors and plugins (`--json`; `--stdin` for unsaved text). GhostCoder uses it for ghost text in `.md` test cases |
+| `npx testwhisper secure check [page…]` | Passive security checks of the test site, with an HTML report (`--url`, `--strict`, `--json`) |
+| `npx testwhisper secure cases <file>` | Security test cases from functional cases (`--no-ai`, `--count 8`) |
+| `npx testwhisper secure init` | Adds `tests/security/security.spec` and the npm scripts `secure` and `test:security` |
 | `npx testwhisper help` | The commands, and the questions in your `HELP.md` |

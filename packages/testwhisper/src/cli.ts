@@ -14,6 +14,9 @@ const HELP = `testwhisper <command>
   cases               All "cases" commands
   review              Accept or reject the steps the AI fixed (heals)
   review --accept-all Accept every new fix
+  secure check        Security checks of your test site (OWASP Top 10, read-only)
+  secure cases <f>    Write security test cases from your functional test cases
+  secure              All "secure" commands
   help                Show the "How do I…" guide (HELP.md)
 `;
 
@@ -40,6 +43,9 @@ async function main(): Promise<number> {
       return (await import('./cases/cli.js')).runCases(dir, flags);
     case 'review':
       return (await import('./review.js')).runReview(dir, flags);
+    case 'secure':
+    case 'security':
+      return (await import('./secure/cli.js')).runSecure(dir, flags);
     case 'help':
     case '--help':
       return showHelp(dir);

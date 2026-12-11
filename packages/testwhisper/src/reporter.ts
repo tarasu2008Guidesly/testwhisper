@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import type { FullConfig, FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import type { Problem, Stats } from './cases/runner';
 import type { Heal } from './heals';
-import { recordRun, type RunEntry } from './reports-index';
+import { recordRun, type RunEntry, type TestRow } from './reports-index';
 
 /**
  * Healing layers 5–7: after the run, problems are grouped, so 50 failures from one renamed button are one line.
@@ -32,6 +34,11 @@ export default class TestwhisperReporter implements Reporter {
   private counts = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
   private rootDir = process.cwd();
   private htmlReport?: string;
+  private rows: TestRow[] = [];
+  private info: [string, string][] = [];
+  private started = Date.now();
+  private endStatus?: FullResult['status'];
+  private durationMs?: number;
 
   /** Added to an existing project, the commands are "npm run tw:…" (run from that project's folder) */
   private command(name: 'review' | 'doctor' | 'test:generated') {
@@ -47,6 +54,8 @@ export default class TestwhisperReporter implements Reporter {
       const folder = (html[1] as { outputFolder?: string } | undefined)?.outputFolder ?? process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ?? 'playwright-report';
       this.htmlReport = path.join(path.resolve(this.rootDir, folder), 'index.html');
     }
+    this.started = Date.now();
+    this.info = runInfo(config, this.rootDir);
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
@@ -69,6 +78,7 @@ export default class TestwhisperReporter implements Reporter {
         this.otherFailures.push({ test: name, file: path.relative(this.rootDir, test.location?.file ?? '').replace(/\\/g, '/'), line: test.location?.line ?? 0, status: result.status, error: error.split('\n').slice(0, 6).join('\n') });
       }
     }
+    this.rows.push(this.row(test, result, name));
     // New Playwright versions keep annotations on the result and the test: each is read once
     const seen = new Set<string>();
     for (const { type, description } of [...(result.annotations ?? []), ...test.annotations]) {
@@ -94,7 +104,9 @@ export default class TestwhisperReporter implements Reporter {
     }
   }
 
-  onEnd() {
+  onEnd(result?: FullResult) {
+    this.endStatus = result?.status;
+    this.durationMs = result?.duration ?? Date.now() - this.started;
     this.writeRunFile();
     if (!this.problems.size && !this.heals.size && !this.generated.length && !this.flaky.length && !this.stats.lines) {
       const index = this.addToReportsPage();
@@ -160,6 +172,40 @@ export default class TestwhisperReporter implements Reporter {
     console.log(print.join('\n'));
   }
 
+  /** One line of the report for each test: result, time, and for a failure the step, the error and the screenshot */
+  private row(test: TestCase, result: TestResult, name: string): TestRow {
+    const all = [...(result.annotations ?? []), ...(test.annotations ?? [])];
+    const find = (type: string) => all.find((a) => a.type === type)?.description;
+    const problem = find('testwhisper-problem');
+    const stats = find('testwhisper-stats');
+    const s = stats ? (JSON.parse(stats) as Stats) : undefined;
+    const p = problem && result.status !== 'passed' ? (JSON.parse(problem) as Problem) : undefined;
+    const clean = (text?: string) => (text ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n').slice(0, 8).join('\n').trim();
+    const image = result.attachments?.find((a) => a.contentType?.startsWith('image/') && a.path)?.path;
+    const status: TestRow['status'] = result.status === 'passed' && result.retry > 0 ? 'flaky' : (result.status as TestRow['status']);
+    // The spec file is shown on its own line: the title is the describe blocks and the test name
+    const parts = test.titlePath().slice(3);
+    if (parts.length > 1 && caseFileOf(test)) parts.shift();
+    const title = parts.join(' › ') || name;
+    return {
+      title,
+      project: test.titlePath()[1] || undefined,
+      caseFile: caseFileOf(test) ?? p?.file,
+      file: test.location ? path.relative(this.rootDir, test.location.file).replace(/\\/g, '/') : undefined,
+      line: test.location?.line,
+      status,
+      durationMs: result.duration ?? 0,
+      retries: result.retry || undefined,
+      step: p?.step ?? (result.status !== 'passed' ? result.steps?.filter((st) => st.error).at(-1)?.title : undefined),
+      kind: p ? KINDS[p.kind].title : undefined,
+      error: result.status === 'passed' || result.status === 'skipped' ? undefined : p ? p.reason : clean(result.errors?.[0]?.message ?? result.error?.message),
+      screenshot: p?.screenshot ? path.resolve(this.rootDir, p.screenshot) : image,
+      aiCalls: s?.aiCalls,
+      steps: s?.lines,
+      withoutAi: s?.withoutAi,
+    };
+  }
+
   /** Adds this run to reports/index.html: what ran, the result, and links to everything it wrote */
   private addToReportsPage(): string | null {
     const { passed, failed, flaky, skipped } = this.counts;
@@ -168,23 +214,20 @@ export default class TestwhisperReporter implements Reporter {
     const args = process.argv.slice(process.argv.findIndex((a) => a === 'test')).join(' ');
     const entry: RunEntry = {
       kind: 'tests',
-      when: new Date().toISOString(),
-      status: failed ? 'failed' : flaky ? 'warnings' : 'passed',
+      when: new Date(this.started).toISOString(),
+      status: this.endStatus === 'interrupted' ? 'stopped' : failed ? 'failed' : flaky ? 'warnings' : 'passed',
+      durationMs: this.durationMs,
+      counts: this.counts,
+      info: this.info,
+      ai: { steps: this.stats.lines, withoutAi: this.stats.withoutAi, calls: this.stats.aiCalls, retried: this.stats.retried, healed: this.heals.size },
+      tests: this.rows,
       command: args.startsWith('test') ? `playwright ${args}` : 'playwright test',
       summary: [`${passed} passed`, failed && `${failed} failed`, flaky && `${flaky} flaky`, skipped && `${skipped} skipped`].filter(Boolean).join(', '),
       links: [
-        ...(this.htmlReport ? [{ label: 'Playwright report', file: this.htmlReport }] : []),
+        ...(this.htmlReport ? [{ label: 'Playwright report (latest run)', file: this.htmlReport }] : []),
         { label: 'Review (what failed and why)', file: out('testwhisper-review.md') },
         { label: 'Bugs for Jira', file: out('testwhisper-bugs.md') },
         { label: 'Bugs as CSV', file: out('testwhisper-bugs.csv') },
-        { label: 'Screenshots', file: out('testwhisper') },
-      ],
-      details: [
-        ...[...this.problems.values()].map((p) => ({
-          text: `${KINDS[p.kind].title.split(' ')[0]} ${p.test}: ${p.step} — ${p.reason.split('\n')[0].slice(0, 140)}`,
-          link: p.screenshot ? { label: 'screenshot', file: path.resolve(this.rootDir, p.screenshot) } : undefined,
-        })),
-        ...this.otherFailures.map((f) => ({ text: `❌ ${f.test} (${f.status}): ${f.error.split('\n')[0].slice(0, 140)}` })),
       ],
     };
     return recordRun(this.rootDir, entry);
@@ -248,4 +291,54 @@ export default class TestwhisperReporter implements Reporter {
   printsToStdio() {
     return false;
   }
+}
+
+/** What a person needs to know about a run: site, browser, AI model, versions, computer */
+export function runInfo(config: FullConfig, rootDir: string): [string, string][] {
+  const info: [string, string][] = [];
+  const projects = config.projects ?? [];
+  const use = (projects[0]?.use ?? {}) as { baseURL?: string };
+  let site = use.baseURL;
+  let model: string | undefined;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { loadConfig } = require('./config') as typeof import('./config');
+    const ai = loadConfig(rootDir);
+    site ??= ai.baseURL;
+    model = `${ai.provider} · ${ai.model}`;
+    if (ai.provider === 'ollama') {
+      const { readCpuNotes } = require('./llm') as typeof import('./llm');
+      model += readCpuNotes()[ai.model] ? ' (on the CPU: it crashed on the graphics card before)' : '';
+    }
+  } catch {
+    // no ai.config: a project with normal tests only
+  }
+  if (site) info.push(['Site', site]);
+  const browsers = [...new Set(projects.map((p) => {
+    const u = (p.use ?? {}) as { browserName?: string; channel?: string; defaultBrowserType?: string };
+    return u.channel ?? u.browserName ?? u.defaultBrowserType ?? 'chromium';
+  }))];
+  info.push(['Browser', browsers.join(', ') || 'chromium']);
+  if (projects.length) info.push(['Playwright projects', projects.map((p) => p.name).filter(Boolean).join(', ') || '(default)']);
+  if (model) info.push(['AI model', model]);
+  info.push(['Workers', String(config.workers ?? '')]);
+  let own = '';
+  try {
+    own = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  } catch {
+    // unknown
+  }
+  info.push(['Versions', `testwhisper ${own || '?'} · Playwright ${config.version ?? '?'} · Node ${process.versions.node}`]);
+  info.push(['Computer', `${os.type()} ${os.release()} · ${os.cpus().length} CPU cores · ${Math.round(os.totalmem() / 1024 ** 3)} GB memory`]);
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: rootDir, encoding: 'utf8', timeout: 3000 }).stdout?.trim();
+  const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+  if (branch) info.push(['Git', `${branch} · ${git('rev-parse', '--short', 'HEAD')}`]);
+  if (process.env.CI) info.push(['Where', 'CI']);
+  return info;
+}
+
+/** "booking.md › Book a tour" from the case runner: the test case file, so the report points at the file a person edits */
+function caseFileOf(test: TestCase): string | undefined {
+  const describe = test.titlePath()[3];
+  return describe && /\.(md|txt|feature|csv|tsv|xlsx|json)$/i.test(describe) ? describe : undefined;
 }

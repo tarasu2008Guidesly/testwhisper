@@ -47,6 +47,7 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
         baseURL = config.baseURL;
         allowedHosts = config.allowedHosts;
       }
+      const started = Date.now();
       const report = await runChecks({ baseURL, allowedHosts, paths: positionals });
       if (values.json) {
         console.log(JSON.stringify(report, null, 2));
@@ -61,6 +62,9 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
           command: `testwhisper secure check ${positionals.join(' ')}`.trim() + ` (${new URL(baseURL).host})`,
           summary: `${s.pass} passed, ${s.fail} failed, ${s.warn} warnings`,
           links: [{ label: 'Security report', file: files.html }, { label: 'Data (JSON)', file: files.json }],
+          durationMs: Date.now() - started,
+          info: [['Site', baseURL], ['Pages', positionals.length ? positionals.join(', ') : '/']],
+          findings: report.findings.map((f) => ({ status: f.status, title: f.title, owasp: f.owasp, detail: f.detail, fix: f.fix, url: f.url })),
         });
       }
       return report.summary.fail || (values.strict && report.summary.warn) ? 1 : 0;

@@ -232,6 +232,7 @@ export async function runFix(projectDir: string, argv: string[]): Promise<number
   const pwArgs = argv.filter((arg, i) => !own.has(arg) && !(roundsAt >= 0 && i === roundsAt + 1) && arg !== '--');
   const ask = argv.includes('--ask');
   const dryRun = argv.includes('--dry-run');
+  const startedAt = Date.now();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const backupDir = path.join(projectDir, 'reports', 'fix-backups', stamp);
   const applied: Change[] = [];
@@ -290,10 +291,13 @@ export async function runFix(projectDir: string, argv: string[]): Promise<number
   }
 
   const failed = last?.counts.failed ?? 0;
+  const tookMs = Date.now() - startedAt;
   printSummary(applied, todos, failed, setupLog, backupDir, dryRun);
   const entry: RunEntry = {
     kind: 'fix',
-    when: new Date().toISOString(),
+    when: new Date(startedAt).toISOString(),
+    durationMs: tookMs,
+    info: [['Rounds', String(rounds)], ['Mode', dryRun ? 'dry run (nothing changed)' : ask ? 'asked before each change' : 'automatic'], ['Playwright options', pwArgs.join(' ') || '(none)']],
     status: failed ? (applied.length ? 'warnings' : 'failed') : 'passed',
     command: `testwhisper fix ${argv.join(' ')}`.trim(),
     summary: `${applied.length} step(s) fixed, ${failed} test(s) still failing`,

@@ -1,6 +1,6 @@
 {
   "name": "testwhisper",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Write Playwright tests in plain English, and check the security and page speed of your test site. Safe AI browser tools with a local Ollama model or the AI service you choose.",
   "keywords": [
     "testing",

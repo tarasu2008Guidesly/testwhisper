@@ -69,7 +69,13 @@ It reads the run results (`testwhisper-run.json`, written by the reporter), not 
 
 ## One page for every run
 
-Every test run, fix, security check and page speed check is added to `reports/index.html`: what ran, when, whether it passed, and links to every result (Playwright report, review, Jira bugs, screenshots, security and speed reports). `npx testwhisper reports` lists the latest runs and opens the page.
+Every test run, fix, security check and page speed check is added to `reports/index.html`: the latest of each with its key numbers, a pass-rate and run-time trend, and every run with its own page in `reports/runs/`:
+
+- **Tests**: every test with result, time, the step that failed, the error and the screenshot (filters and search), failures per test case file, the slowest tests, AI use, and the site, browser, AI model (CPU or graphics card), versions, computer and git commit.
+- **Security**: every check with what was found and how to fix it. **Page speed**: LCP, CLS, TBT, FCP and TTFB per page and device.
+- Each run keeps its own copy of its review, bug reports and screenshots, so old runs still open after Playwright clears its folder.
+
+`npx testwhisper reports` lists the latest runs and opens the page.
 
 ## Security checks (OWASP Top 10:2025)
 

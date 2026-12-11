@@ -48,7 +48,13 @@ Run `npm run doctor`. It checks Node.js, Playwright, the AI model, the notes and
 | `npm run report` | Opens the last Playwright report in the browser |
 
 ### Where are my results?
-All in `reports/`. Open **`reports/index.html`** (or run `npm run reports`): one page with every run, newest first, whether it passed, and links to open each result.
+All in `reports/`. Open **`reports/index.html`** (or run `npm run reports`):
+
+- **Latest**: the last test run, auto-fix, security check and page speed check, with the pass rate, failures, run time and AI use
+- **Trend**: pass rate and run time of the last 20 test runs. Click a dot to open that run
+- **All runs**: every run, newest first. **Details** opens the run's own page: every test with its result, time, the step that failed, the error and the screenshot (filter by failed, flaky, passed, or search), where the failures are, the slowest tests, and the site, browser, AI model and versions it ran with
+
+Each run keeps its own copy of its review, bug reports and screenshots in `reports/runs/`, so older runs still open after new ones.
 
 | Run | Its results |
 |---|---|

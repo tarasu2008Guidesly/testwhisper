@@ -77,6 +77,13 @@ export async function runPerfCli(dir: string, args: string[]): Promise<number> {
           command: `testwhisper perf check ${positionals.join(' ')}`.trim() + ` (${devices.join(' and ')})`,
           summary: `${t.pass} passed, ${t.fail} over budget, ${t.warn} warnings${t.errors ? `, ${t.errors} pages did not load` : ''}`,
           links: [{ label: 'Page speed report', file: files.html }, { label: 'Data (JSON)', file: files.json }],
+          durationMs: report.durationMs,
+          info: [['Site', baseURL], ['Devices', devices.join(', ')], ['Visits per page', `${runs} (the median counts)`]],
+          metrics: report.results.map((r) => {
+            const worst = r.checks.some((c) => c.status === 'fail') ? 'fail' : r.checks.some((c) => c.status === 'warn') ? 'warn' : r.error ? 'fail' : 'pass';
+            const m = r.metrics;
+            return { path: r.path, device: r.device, status: worst, lcp: m?.lcp, cls: m?.cls, tbt: m?.tbt, fcp: m?.fcp, ttfb: m?.ttfb, error: r.error };
+          }),
         });
       }
       const s = report.summary;

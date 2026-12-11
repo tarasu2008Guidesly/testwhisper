@@ -115,12 +115,26 @@ test('fix: a renamed button is found on the page, the step fixed, and the run li
   // Both runs are on the reports page, newest first, with links that exist
   const runs = readRuns(dir);
   expect(runs.map((r) => r.kind)).toEqual(['fix', 'tests']);
-  expect(runs[1].links.map((l) => l.label).slice(0, 2)).toEqual(['Playwright report', 'Review (what failed and why)']);
+  expect(runs[1].links.map((l) => l.label).slice(0, 2)).toEqual(['Playwright report (latest run)', 'Review (what failed and why)']);
   expect(runs[1].links.map((l) => l.label)).not.toContain('Bugs for Jira');
+  // The review is kept with the run: Playwright empties its folder on the next run
+  const review = runs[1].links[1].file;
+  expect(review).toMatch(/^runs\/.+-tests\/testwhisper-review\.md$/);
+  expect(fs.existsSync(path.join(dir, 'reports', review))).toBe(true);
   const html = fs.readFileSync(path.join(dir, 'reports/index.html'), 'utf8');
-  expect(html).toContain('href="../test-results/testwhisper-review.md"');
   expect(html).toContain('href="playwright-report/index.html"');
   expect(html).toContain('Auto-fix');
+  expect(html).toContain('Open all details');
+
+  // The run's own page: every test, the failed step, the error, the screenshot kept with the run, the run information
+  const tests = runs[1].tests!;
+  expect(tests.map((t) => [t.title, t.status])).toEqual([['Book a tour', 'failed'], ['home', 'timedOut']]);
+  expect(tests[0]).toMatchObject({ step: 'Click "Continue to booking"', caseFile: 'tests/cases/booking.md', file: 'tests/ai/cases.spec.ts', line: 8 });
+  expect(tests[0].screenshot).toMatch(/^runs\/.+\/\d+\.png$/);
+  expect(fs.existsSync(path.join(dir, 'reports', tests[0].screenshot!))).toBe(true);
+  expect(tests[1].error).toContain('Test timeout');
+  const detail = fs.readFileSync(path.join(dir, 'reports', runs[1].page!), 'utf8');
+  for (const text of ['Every test (2)', 'Failed at:', 'Click &quot;Continue to booking&quot;', 'Test timeout of 30000ms exceeded.', 'About this run', 'Versions', '← All reports', `src="../${tests[0].screenshot}"`]) expect(detail).toContain(text);
   // Older projects do not ignore reports/: the folder ignores itself
   expect(fs.readFileSync(path.join(dir, 'reports/.gitignore'), 'utf8')).toContain('*');
 });
@@ -130,9 +144,29 @@ test('the reports page escapes names and keeps the last 100 runs', () => {
   fs.mkdirSync(dir, { recursive: true });
   for (let i = 0; i < 105; i++) recordRun(dir, { kind: 'security', when: new Date().toISOString(), status: 'passed', command: 'secure', summary: `${i}`, links: [] });
   expect(readRuns(dir)).toHaveLength(100);
-  const html = indexHtml([{ kind: 'tests', when: new Date().toISOString(), status: 'failed', command: '<script>x</script>', summary: 'a & b', links: [{ label: 'R', file: 'a b/index.html' }] }], 'p');
+  const html = indexHtml([{ id: 'x', kind: 'tests', when: new Date().toISOString(), status: 'failed', command: '<script>x</script>', summary: 'a & b', links: [{ label: 'R', file: 'a b/index.html' }] }], 'p');
   expect(html).not.toContain('<script>x');
   expect(html).toContain('a &amp; b');
   expect(html).toContain('href="a%20b/index.html"');
   expect(html).toContain('Not run yet');
+});
+
+test('the front page shows a trend after two test runs, and security and speed results', () => {
+  const dir = test.info().outputPath('t');
+  fs.mkdirSync(dir, { recursive: true });
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 11, 10, minutes)).toISOString();
+  recordRun(dir, { kind: 'tests', when: at(0), status: 'failed', command: 'playwright test', summary: '3 passed, 1 failed', links: [], durationMs: 61_000, counts: { passed: 3, failed: 1, flaky: 0, skipped: 0 }, tests: [] });
+  recordRun(dir, { kind: 'tests', when: at(5), status: 'passed', command: 'playwright test', summary: '4 passed', links: [], durationMs: 42_000, counts: { passed: 4, failed: 0, flaky: 0, skipped: 0 }, tests: [] });
+  recordRun(dir, { kind: 'security', when: at(6), status: 'failed', command: 'secure', summary: '1 failed', links: [], findings: [{ status: 'fail', title: 'Content-Security-Policy header', owasp: 'A02:2025 Security Misconfiguration', detail: 'Missing', url: 'https://x/' }, { status: 'pass', title: 'HTTPS', owasp: 'A04', detail: 'ok', url: 'https://x/' }] });
+  recordRun(dir, { kind: 'perf', when: at(7), status: 'warnings', command: 'perf', summary: '1 warning', links: [], metrics: [{ path: '/', device: 'mobile', status: 'warn', lcp: 3100, cls: 0.02, tbt: 120, fcp: 1800, ttfb: 300 }] });
+  const html = fs.readFileSync(path.join(dir, 'reports/index.html'), 'utf8');
+  expect(html).toContain('<svg viewBox');
+  expect(html).toContain('75% passed');
+  expect(html).toContain('Content-Security-Policy header');
+  expect(html).toContain('3.1 s');
+  const runs = readRuns(dir);
+  const security = fs.readFileSync(path.join(dir, 'reports', runs.find((r) => r.kind === 'security')!.page!), 'utf8');
+  expect(security).toContain('Every check (2)');
+  const perf = fs.readFileSync(path.join(dir, 'reports', runs.find((r) => r.kind === 'perf')!.page!), 'utf8');
+  expect(perf).toContain('0.020');
 });

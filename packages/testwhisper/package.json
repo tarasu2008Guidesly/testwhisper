@@ -1,6 +1,6 @@
 {
   "name": "testwhisper",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Write Playwright tests in plain English, and check the security of your test site. Safe AI browser tools with a local Ollama model or the AI service you choose.",
   "keywords": [
     "testing",
@@ -31,6 +31,16 @@
   "type": "commonjs",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "security": [
+        "dist/secure/index.d.ts"
+      ],
+      "reporter": [
+        "dist/reporter.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

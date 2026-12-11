@@ -181,6 +181,9 @@ Move the file from `generated/` to `tests/ui/`, then change it like any Playwrig
 
 ---
 
+### Which steps need the AI?
+Simple steps run directly, without AI, as fast as normal Playwright code: `Open /login`, `Click "Continue"`, `Hover over "More"`, `Type "Sam Lee" in Full Name`, `Choose "City tour" in Trip`, `Tick "I need a guide"`, `Press Enter`, and checks like `Check that "Welcome" appears`. Put the exact text of buttons and values in quotes. The AI is only asked when the element is not found as written (and its fix waits for your review), or for steps that need thinking, such as "Click the first product" or "Type a new email".
+
 ## Security
 
 ### How do I check the security of my test site?

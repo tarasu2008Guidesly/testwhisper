@@ -5,6 +5,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { runInstruction, type AiStep } from '../agent';
 import { loadConfig, type AiConfig, type ResolvedConfig } from '../config';
 import { describeArgs, pagePath, type Heal } from '../heals';
+import { directAction } from './direct';
 import { isAllowedUrl } from '../guardrails';
 import { notesFor } from '../knowledge';
 import { AiServiceError } from '../llm';
@@ -18,6 +19,7 @@ export { isCheck };
  * Runs test case files as Playwright tests: one test per test case, one step per line.
  *   - "Open /login" goes to the page directly, without AI
  *   - 'Check that "Welcome" appears' is checked directly, without AI
+ *   - simple steps such as 'Click "Continue"' or 'Hover over "More"' use the browser tool directly, without AI
  *   - every other line is done by the AI, and repeated without AI next time
  * When a step fails, the report says if it looks like a bug, a change of the page, or a blocked action.
  */
@@ -168,6 +170,11 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
         return;
       }
 
+      // ---- One simple action with a clear target ('Click "Continue"', 'Hover over "More"'): the agent repeats it
+      // like a saved step, without AI. Only when the element is not found does the AI take over, and its fix is kept for review.
+      const cacheKey = `${relativeFile} > ${testCase.title} > ${line}`;
+      const action = directAction(line);
+
       // ---- Everything else: the AI, with notes about the application (RAG)
       let result;
       try {
@@ -175,7 +182,8 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
           frame: page.mainFrame(),
           config,
           savedStepsDir: stateDir,
-          cacheKey: `${relativeFile} > ${testCase.title} > ${line}`,
+          cacheKey,
+          planned: action ? [action] : undefined,
           notes: await notesFor(line, projectDir, config, stateDir),
           onStep: step,
           saveScreenshot: (name, body) => testInfo.attach(name, { body, contentType: 'image/png' }),

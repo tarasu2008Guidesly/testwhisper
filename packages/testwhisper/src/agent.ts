@@ -3,7 +3,7 @@ import { addHeal, countUse, findHeal, pagePath, type Heal } from './heals';
 import { AiServiceError, askModel, type Message, type ToolCall } from './llm';
 import type { Target } from './page-scripts';
 import { PROVIDERS } from './providers';
-import { readSavedSteps, saveSteps } from './saved-steps';
+import { readSavedSteps, saveSteps, type SavedStep } from './saved-steps';
 import { BlockedError, createTools, TARGET_ARG, type Tool, type ToolContext } from './tools';
 
 export type AiStep = {
@@ -34,6 +34,8 @@ export type RunOptions = Omit<ToolContext, 'onTarget'> & {
   savedStepsDir?: string;
   // Name for the saved steps. Default: the instruction itself
   cacheKey?: string;
+  /** Steps that are clear from the instruction itself: repeated like saved steps, without AI, when nothing is saved yet */
+  planned?: SavedStep[];
   // Notes about the application for this step (RAG)
   notes?: string;
   // Wraps every step, so a test framework can show it in its report
@@ -99,7 +101,9 @@ export async function runInstruction(instruction: string, options: RunOptions): 
   }
 
   // ---- Repeat saved steps without AI. A broken step is first fixed with a known fix (layer 5), then by the AI.
-  const saved = config.saveSteps && savedStepsDir ? readSavedSteps(savedStepsDir, cacheKey, config.baseURL) : [];
+  const fromFile = config.saveSteps && savedStepsDir ? readSavedSteps(savedStepsDir, cacheKey, config.baseURL) : [];
+  const planned = !fromFile.length && options.planned?.length ? options.planned : [];
+  const saved = fromFile.length ? fromFile : planned;
   let brokenStep: { tool: string; args: Record<string, unknown>; page: string; index: number } | undefined;
   for (const { tool, args, target: savedTarget } of saved) {
     const page = frame.url();
@@ -131,14 +135,15 @@ export async function runInstruction(instruction: string, options: RunOptions): 
       }
     }
     brokenStep = { tool, args, page, index: steps.length - 1 };
-    console.log('🔧 A saved step no longer works. The AI takes over.');
+    console.log(planned.length ? '🔍 Not found on the page as written. The AI takes over.' : '🔧 A saved step no longer works. The AI takes over.');
     const done = steps.map((step) => `- ${step.tool} ${JSON.stringify(step.args)}: ${step.result.split('\n')[0]}`).join('\n');
     messages.push({ role: 'user', content: `These steps were already done. Do not repeat the successful ones. Continue from the failed one:\n${done}` });
     break;
   }
   if (saved.length && !brokenStep) {
-    if (heals.length) saveSteps(savedStepsDir, cacheKey, config.baseURL, steps);
-    return { passed: true, summary: heals.length ? 'Saved steps were repeated with a known fix.' : 'Saved steps were repeated. No AI was needed.', steps, heals, replayed: true };
+    // Planned steps are saved once they worked, with the element found, so later runs can heal them
+    if ((heals.length || planned.length) && config.saveSteps && savedStepsDir) saveSteps(savedStepsDir, cacheKey, config.baseURL, steps);
+    return { passed: true, summary: heals.length ? 'Saved steps were repeated with a known fix.' : planned.length ? 'Done as written. No AI was needed.' : 'Saved steps were repeated. No AI was needed.', steps, heals, replayed: true };
   }
 
   // ---- The AI. If it cannot finish, a stronger model (layer 4) continues the same conversation once.

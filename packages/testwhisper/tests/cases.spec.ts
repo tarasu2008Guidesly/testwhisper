@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
 import { findCaseFiles, loadCases, type TestCase } from '../dist/cases/load';
 import { exactText, openTarget, runCase } from '../dist/cases/runner';
+import { directAction } from '../dist/cases/direct';
 import { locatorCode } from '../dist/cases/codegen';
 import { findHeal, readHeals, writeHeals } from '../dist/heals';
 import { notesFor } from '../dist/knowledge';
@@ -71,6 +72,20 @@ test('which lines need no AI', () => {
   expect(exactText('Then the cart shows "1 item"')).toBe('1 item');
   expect(exactText('Click "Save"')).toBeNull();
   expect(exactText('Check that "A" and "B" appear')).toBeNull();
+
+  // Simple actions: the browser tool directly
+  expect(directAction('Hover over "More"')).toEqual({ tool: 'hoverElement', args: { label: 'More' } });
+  expect(directAction('Hover over the Products menu')).toEqual({ tool: 'hoverElement', args: { label: 'Products' } });
+  expect(directAction('Click the Sign in button')).toEqual({ tool: 'clickElement', args: { label: 'Sign in' } });
+  expect(directAction('Click Add to cart')).toEqual({ tool: 'clickElement', args: { label: 'Add to cart' } });
+  expect(directAction('Type "Sam Lee" in the Full Name field')).toEqual({ tool: 'typeText', args: { field: 'Full Name', text: 'Sam Lee' } });
+  expect(directAction('Fill Email with "a@b.c"')).toEqual({ tool: 'typeText', args: { field: 'Email', text: 'a@b.c' } });
+  expect(directAction('Choose "India" from the Country dropdown')).toEqual({ tool: 'selectOption', args: { dropdown: 'Country', option: 'India' } });
+  expect(directAction('Untick "Newsletter"')).toEqual({ tool: 'setCheckbox', args: { label: 'Newsletter', checked: false } });
+  expect(directAction('Press the Escape key')).toEqual({ tool: 'pressKey', args: { key: 'Escape' } });
+  // More than one simple action, a description, a secret or a check: the AI
+  for (const line of ['Type "lamp" in Search and press Enter', 'Click the first product', 'Click "Sign in" 10 times', 'Type the secret TEST_PASSWORD in Password', 'Choose Expert', 'Check that "Saved" appears', 'Check the terms box'])
+    expect(directAction(line), line).toBeNull();
 });
 
 test('generated code uses the most stable locator', () => {
@@ -128,9 +143,9 @@ const AI_DOWN: FakeReply = { status: 500, body: { error: 'down' } };
 
 test('a test case runs, writes Playwright code, and then runs without AI', async ({ page }) => {
   const { dir, cases } = project(BOOKING);
-  const first = await runWithAi(page, dir, cases[0], [['typeText', { field: 'Full Name', text: 'Sam Lee' }], DONE, ['clickElement', { label: 'Continue' }], DONE]);
-  // Only the two middle lines needed the AI: "Open" and the exact check are done directly
-  expect(first.requests).toHaveLength(4);
+  const first = await runWithAi(page, dir, cases[0], [AI_DOWN]);
+  // Every line is simple: "Open", 'Type "Sam Lee" in Full Name', "Click Continue" and the exact check need no AI, even the first time
+  expect(first.requests).toHaveLength(0);
 
   const generated = path.join(dir, 'generated/booking/book-a-tour.spec.ts');
   const code = fs.readFileSync(generated, 'utf8');
@@ -197,12 +212,15 @@ test('failures say if it is a bug, a change, a guardrail or the AI', async ({ pa
   expect(await kind('Open the form\nClick Continue', [['clickElement', { label: 'Continue' }]])).toBe('🛡️ Blocked by a guardrail');
   expect(await kind('Open the form\nClick the Orders tab', [['finish', { passed: false, summary: 'There is no Orders tab' }]])).toBe('🔧 Test needs an update');
   expect(await kind('Open the form\nVerify the price is shown', [['finish', { passed: false, summary: 'No price' }]])).toBe('🐞 Possible bug');
-  expect(await kind('Open the form\nType "Sam" in Full Name', [AI_DOWN])).toBe('🤖 AI problem');
+  // A step the AI has to work out (no exact value given) with the AI down
+  expect(await kind('Open the form\nType a short first name in Full Name', [AI_DOWN])).toBe('🤖 AI problem');
+  // A simple step whose element is not on the page: the AI takes over (here it is down)
+  expect(await kind('Open the form\nClick "Orders"', [AI_DOWN])).toBe('🤖 AI problem');
 });
 
 test('a stronger model takes over the same conversation when the first one gives up', async ({ page }) => {
   const { dir, cases } = project(BOOKING);
-  const run = await runWithAi(page, dir, { ...cases[0], steps: ['Open the form', 'Type "Sam Lee" in Full Name'] }, [
+  const run = await runWithAi(page, dir, { ...cases[0], steps: ['Open the form', 'Type the full name Sam Lee in the name box'] }, [
     ['finish', { passed: false, summary: 'I cannot find it' }],
     ['typeText', { field: 'Full Name', text: 'Sam Lee' }],
     DONE,
@@ -224,7 +242,7 @@ test('notes in the knowledge folder are given to the AI (RAG)', async ({ page })
   expect(notes).not.toContain('skipped');
   expect(notes).not.toContain('Stripe');
 
-  const run = await runWithAi(page, dir, cases[0], [['typeText', { field: 'Full Name', text: 'Sam Lee' }], DONE, ['clickElement', { label: 'Continue' }], DONE]);
+  const run = await runWithAi(page, dir, { ...cases[0], steps: ['Open the form', 'Type the full name Sam Lee in the name box'] }, [['typeText', { field: 'Full Name', text: 'Sam Lee' }], DONE]);
   expect(run.requests[0].messages[0].content).toContain('first name and last name');
 });
 
@@ -286,6 +304,39 @@ test.describe('test data: one run per row', () => {
     const file = write('cases/c.md', '# Search\nData: nope.csv\nClick Search\n');
     expect(() => loadCases(file)).toThrow(/nope\.csv/);
   });
+});
+
+test('simple steps need no AI: click, hover, type, choose, tick, press, and the AI only when the element is missing', async ({ page }) => {
+  const { dir } = project('');
+  fs.writeFileSync(
+    path.join(dir, 'menu.html'),
+    `<!doctype html><html><body>
+<nav><a href="#" id="more">More</a><ul id="menu" hidden><li><a href="#reviews" onclick="document.getElementById('out').textContent='Reviews page'">Key Dives Reviews</a></li></ul></nav>
+<label>Full Name <input id="name"></label>
+<label>Trip <select id="trip"><option>Choose</option><option>City tour</option></select></label>
+<label><input type="checkbox" id="guide"> I need a guide</label>
+<p id="out"></p>
+<script>document.getElementById('more').addEventListener('mouseenter', () => (document.getElementById('menu').hidden = false));</script>
+</body></html>`,
+  );
+  const steps = ['Open the page', 'Hover over "More"', 'Click "Key Dives Reviews"', 'Check that "Reviews page" appears', 'Type "Sam" in Full Name', 'Choose "City tour" in Trip', 'Tick "I need a guide"', 'Press Tab'];
+  const testCase: TestCase = { file: path.join(dir, 'tests/cases/menu.md'), title: 'Menu', steps, settings: { baseURL: 'menu.html' } } as TestCase;
+  const run = await runWithAi(page, dir, testCase, [AI_DOWN]);
+  expect(run.requests).toHaveLength(0);
+  await expect(page.getByLabel('Full Name')).toHaveValue('Sam');
+  await expect(page.getByLabel('Trip')).toHaveValue('City tour');
+  await expect(page.getByLabel('I need a guide')).toBeChecked();
+  const stats = JSON.parse(run.annotations.find((a) => a.type === 'testwhisper-stats')!.description!);
+  expect(stats).toMatchObject({ lines: 8, withoutAi: 8, aiCalls: 0 });
+  const code = fs.readFileSync(path.join(dir, 'generated/menu/menu.spec.ts'), 'utf8');
+  expect(code).toContain('.hover();');
+  expect(code).toContain('name: "Key Dives Reviews"');
+
+  // A hover step never clicks: the menu opens, the page stays
+  await page.goto('about:blank');
+  const hoverOnly: TestCase = { ...testCase, title: 'Hover only', steps: ['Open the page', 'Hover over "More"', 'Check that "Key Dives Reviews" appears'] };
+  await runWithAi(page, dir, hoverOnly, [AI_DOWN]);
+  await expect(page.locator('#out')).toHaveText('');
 });
 
 test('a slow page is tried again before healing, without AI', async ({ page }) => {

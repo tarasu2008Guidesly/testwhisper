@@ -48,6 +48,10 @@ reporter: [['list'], ['testwhisper/reporter']],
 
 The reporter also lists flaky tests (failed, then passed on retry), shows a screenshot for each failure, prints how many steps needed no AI, and writes each possible bug as `test-results/testwhisper-bugs.md` and `testwhisper-bugs.csv` for Jira.
 
+## Steps that need no AI
+
+Simple steps run with the browser tools directly, without AI: `Open /login`, `Click "Continue"`, `Hover over "More"`, `Type "Sam Lee" in Full Name`, `Fill Email with "a@b.c"`, `Choose "City tour" in Trip`, `Tick "I need a guide"`, `Press Enter`, and checks of one exact text. They are fast, the same every run, and work with a small local model. When the element is not found as written, the AI takes over and its fix is kept for `npx testwhisper review`. Steps with more in them ("…and press Enter", "the first product", a secret) go to the AI.
+
 ## Security checks (OWASP Top 10:2025)
 
 ```bash

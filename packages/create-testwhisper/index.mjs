@@ -521,8 +521,8 @@ async function addToProject(root) {
     let text = fs.readFileSync(full, 'utf8')
       .replace(/^\|[^\n]*npm run test:ui[^\n]*\n/gm, '')
       .replace(/npm run test:(\w+)/g, 'npm run tw:$1')
-      .replace(/npm run (review|help|doctor|report|guard)\b/g, 'npm run tw:$1')
-      .replace(/npx testwhisper (review|doctor|help)\b/g, 'npm run tw:$1')
+      .replace(/npm run (review|help|doctor|reports|report|guard|fix)\b/g, 'npm run tw:$1')
+      .replace(/npx testwhisper (review|doctor|help|reports|fix)\b/g, 'npm run tw:$1')
       .replace(/npx playwright test --project=ai -g/g, `npx playwright test -c ${folder} --project=ai -g`)
       .replace(/npx playwright test --project=ai --grep/g, `npx playwright test -c ${folder} --project=ai --grep`);
     if (file === 'HELP.md') text = text.replace(/\r?\n---\r?\n/, `\n${addedNote}---\n`);

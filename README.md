@@ -59,7 +59,9 @@ It asks a few questions, installs everything, and checks that it works. You need
 - **Flaky tests** are told apart from bugs, a slow page is tried again before any AI, and each run says how many steps needed no AI.
 - **Add it to the project you already have**: `npm init testwhisper@latest -- --add` puts it in its own folder and changes none of your files.
 - **A review report**: `testwhisper-review.md` in the Playwright output folder (`reports/test-results/` in new projects) groups failures, so 50 failures from one renamed button are one line.
-- **Help for the whole team**: `HELP.md` answers "How do I…?", every folder has a `README.md`, and `npm run help` lists the questions.
+- **Fixes failed tests by itself**: `npm run fix` runs the test cases, fixes steps whose button or field was renamed, and runs the failed ones again. Checks are never changed, so a real bug is never hidden.
+- **One page for every run**: `reports/index.html` (or `npm run reports`) lists every test run, fix, security and speed check, with links to every result.
+- **Help for the whole team**: `HELP.md` answers "How do I…?", explains every folder, and `npm run help` lists the questions.
 - **13 browser tools** for the AI: open, look around, click, type, select, tick, hover, press a key, scroll, go back, wait for text, read text, take a screenshot. You can add your own.
 - **`extract`**: read a value from the page, for example a price. A value that is not really on the page is an error.
 - **`observe`**: list the buttons and links that match a description.

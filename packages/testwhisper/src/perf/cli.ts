@@ -5,6 +5,7 @@ import { findConfigFile, loadConfig } from '../config';
 import { addScripts, ignoreFolder, reportFolder, reportsIgnored, specFile } from '../init-files';
 import { loadBudgets, type Device } from './measure';
 import { printPerf, runPerf, writePerfReport } from './run';
+import { recordRun } from '../reports-index';
 
 export const PERF_HELP = `testwhisper perf <command>     Page speed for QA (Core Web Vitals, one user)
 
@@ -70,6 +71,13 @@ export async function runPerfCli(dir: string, args: string[]): Promise<number> {
         printPerf(report);
         const files = writePerfReport(report, path.resolve(dir, values.out ?? reportFolder(dir, 'perf')));
         console.log(`\n📄 Report: ${path.relative(dir, files.html) || files.html}`);
+        const t = report.summary;
+        recordRun(dir, {
+          kind: 'perf', when: new Date().toISOString(), status: t.fail || t.errors ? 'failed' : t.warn ? 'warnings' : 'passed',
+          command: `testwhisper perf check ${positionals.join(' ')}`.trim() + ` (${devices.join(' and ')})`,
+          summary: `${t.pass} passed, ${t.fail} over budget, ${t.warn} warnings${t.errors ? `, ${t.errors} pages did not load` : ''}`,
+          links: [{ label: 'Page speed report', file: files.html }, { label: 'Data (JSON)', file: files.json }],
+        });
       }
       const s = report.summary;
       return s.fail || s.errors || (values.strict && s.warn) ? 1 : 0;

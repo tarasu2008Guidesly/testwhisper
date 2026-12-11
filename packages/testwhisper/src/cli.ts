@@ -19,6 +19,9 @@ const HELP = `testwhisper <command>
   secure              All "secure" commands
   perf check          Page speed of your test site: Core Web Vitals, desktop and mobile
   perf                All "perf" commands
+  fix                 Run the tests, fix what is safe to fix, run the failed ones again
+  fix --last          ...starting from the run you just did
+  reports             List every run (tests, fix, security, speed) and open the reports page
   help                Show the "How do I…" guide (HELP.md)
 `;
 
@@ -51,6 +54,11 @@ async function main(): Promise<number> {
     case 'perf':
     case 'performance':
       return (await import('./perf/cli.js')).runPerfCli(dir, flags);
+    case 'fix':
+      return (await import('./fix.js')).runFix(dir, flags);
+    case 'reports':
+    case 'report':
+      return (await import('./reports-index.js')).runReports(dir, flags);
     case 'help':
     case '--help':
       return showHelp(dir);

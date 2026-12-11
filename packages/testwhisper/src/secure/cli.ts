@@ -5,6 +5,7 @@ import { findConfigFile, loadConfig } from '../config';
 import { runChecks } from './checks';
 import { writeSecurityCases } from './cases';
 import { printReport, writeReport } from './report';
+import { recordRun } from '../reports-index';
 import { addScripts, ignoreFolder, reportFolder, reportsIgnored, specFile } from '../init-files';
 
 export const SECURE_HELP = `testwhisper secure <command>     Security testing for QA (OWASP Top 10:2025)
@@ -54,6 +55,13 @@ export async function runSecure(dir: string, args: string[]): Promise<number> {
         printReport(report);
         const files = writeReport(report, path.resolve(dir, values.out ?? reportFolder(dir, 'security')));
         console.log(`\n📄 Report: ${path.relative(dir, files.html) || files.html}`);
+        const s = report.summary;
+        recordRun(dir, {
+          kind: 'security', when: new Date().toISOString(), status: s.fail ? 'failed' : s.warn ? 'warnings' : 'passed',
+          command: `testwhisper secure check ${positionals.join(' ')}`.trim() + ` (${new URL(baseURL).host})`,
+          summary: `${s.pass} passed, ${s.fail} failed, ${s.warn} warnings`,
+          links: [{ label: 'Security report', file: files.html }, { label: 'Data (JSON)', file: files.json }],
+        });
       }
       return report.summary.fail || (values.strict && report.summary.warn) ? 1 : 0;
     }

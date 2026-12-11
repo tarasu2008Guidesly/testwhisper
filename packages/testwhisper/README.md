@@ -52,6 +52,25 @@ The reporter also lists flaky tests (failed, then passed on retry), shows a scre
 
 Simple steps run with the browser tools directly, without AI: `Open /login`, `Click "Continue"`, `Hover over "More"`, `Type "Sam Lee" in Full Name`, `Fill Email with "a@b.c"`, `Choose "City tour" in Trip`, `Tick "I need a guide"`, `Press Enter`, and checks of one exact text. They are fast, the same every run, and work with a small local model. When the element is not found as written, the AI takes over and its fix is kept for `npx testwhisper review`. Steps with more in them ("…and press Enter", "the first product", a secret) go to the AI.
 
+## Fix failed tests by itself
+
+```bash
+npx testwhisper fix --project=ai     # run, fix what is safe, run the failed tests again (up to 3 rounds)
+npx testwhisper fix --last           # start from the run you just did
+```
+
+It reads the run results (`testwhisper-run.json`, written by the reporter), not the terminal text.
+
+- **Fixed by itself:** a step that names something no longer on the page, when one name on the page is clearly the same thing (`Click "Sign in"` → `Click "Log in"`). Only inside that test case. A backup of the file is kept in `reports/fix-backups/`. Missing packages get `npm install`.
+- **Never changed:** checks. A failed check may be a real bug, and changing it would hide the bug. It goes to the Jira bug report.
+- **Left to you, with a hint:** steps with no clear match (with the names that are on the page), guardrails, AI problems, timeouts.
+
+`--ask` asks before each change, `--dry-run` changes nothing, `--rounds <n>` sets the rounds.
+
+## One page for every run
+
+Every test run, fix, security check and page speed check is added to `reports/index.html`: what ran, when, whether it passed, and links to every result (Playwright report, review, Jira bugs, screenshots, security and speed reports). `npx testwhisper reports` lists the latest runs and opens the page.
+
 ## Security checks (OWASP Top 10:2025)
 
 ```bash

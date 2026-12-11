@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import type { Problem, Stats } from './cases/runner';
 import type { Heal } from './heals';
+import { recordRun, type RunEntry } from './reports-index';
 
 /**
  * Healing layers 5–7: after the run, problems are grouped, so 50 failures from one renamed button are one line.
@@ -26,7 +27,11 @@ export default class TestwhisperReporter implements Reporter {
   private flaky: string[] = [];
   private stats: Stats = { lines: 0, withoutAi: 0, aiCalls: 0, retried: 0 };
   private outputDir = 'test-results';
+  /** Failed tests without a testwhisper problem (a timeout, an error in a spec file), for testwhisper fix */
+  private otherFailures: { test: string; file: string; line: number; status: string; error: string }[] = [];
+  private counts = { passed: 0, failed: 0, flaky: 0, skipped: 0 };
   private rootDir = process.cwd();
+  private htmlReport?: string;
 
   /** Added to an existing project, the commands are "npm run tw:…" (run from that project's folder) */
   private command(name: 'review' | 'doctor' | 'test:generated') {
@@ -37,6 +42,11 @@ export default class TestwhisperReporter implements Reporter {
   onBegin(config: FullConfig) {
     this.rootDir = config.configFile ? path.dirname(config.configFile) : config.rootDir;
     this.outputDir = config.projects[0]?.outputDir ?? path.join(this.rootDir, 'test-results');
+    const html = (config.reporter ?? []).find(([name]) => name === 'html');
+    if (html) {
+      const folder = (html[1] as { outputFolder?: string } | undefined)?.outputFolder ?? process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ?? 'playwright-report';
+      this.htmlReport = path.join(path.resolve(this.rootDir, folder), 'index.html');
+    }
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
@@ -49,6 +59,16 @@ export default class TestwhisperReporter implements Reporter {
     if (result.retry < test.retries && result.status !== 'passed' && result.status !== 'skipped') return;
     // Failed, then passed with nothing changed: flaky, not a bug and not a page change
     if (result.status === 'passed' && result.retry > 0) this.flaky.push(name);
+    if (result.status === 'passed') this.counts[result.retry > 0 ? 'flaky' : 'passed']++;
+    else if (result.status === 'skipped') this.counts.skipped++;
+    else {
+      this.counts.failed++;
+      const all = [...(result.annotations ?? []), ...test.annotations];
+      if (!all.some((a) => a.type === 'testwhisper-problem')) {
+        const error = (result.errors?.[0]?.message ?? result.error?.message ?? '').replace(/\u001b\[[0-9;]*m/g, '');
+        this.otherFailures.push({ test: name, file: path.relative(this.rootDir, test.location?.file ?? '').replace(/\\/g, '/'), line: test.location?.line ?? 0, status: result.status, error: error.split('\n').slice(0, 6).join('\n') });
+      }
+    }
     // New Playwright versions keep annotations on the result and the test: each is read once
     const seen = new Set<string>();
     for (const { type, description } of [...(result.annotations ?? []), ...test.annotations]) {
@@ -75,7 +95,12 @@ export default class TestwhisperReporter implements Reporter {
   }
 
   onEnd() {
-    if (!this.problems.size && !this.heals.size && !this.generated.length && !this.flaky.length && !this.stats.lines) return;
+    this.writeRunFile();
+    if (!this.problems.size && !this.heals.size && !this.generated.length && !this.flaky.length && !this.stats.lines) {
+      const index = this.addToReportsPage();
+      if (index) console.log(`\n📊 All reports, with links: ${path.relative(process.cwd(), index) || index}   (open it: npx testwhisper reports)`);
+      return;
+    }
     const lines: string[] = ['# testwhisper review', '', `Run: ${new Date().toLocaleString()}`, ''];
     const print: string[] = ['', '── testwhisper ──'];
 
@@ -130,7 +155,56 @@ export default class TestwhisperReporter implements Reporter {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, lines.join('\n'));
     print.push(`Full list: ${path.relative(process.cwd(), file) || file}`);
+    const index = this.addToReportsPage();
+    if (index) print.push(`📊 All reports, with links: ${path.relative(process.cwd(), index) || index}   (open it: npx testwhisper reports)`);
     console.log(print.join('\n'));
+  }
+
+  /** Adds this run to reports/index.html: what ran, the result, and links to everything it wrote */
+  private addToReportsPage(): string | null {
+    const { passed, failed, flaky, skipped } = this.counts;
+    if (!passed && !failed && !flaky) return null;
+    const out = (name: string) => path.join(this.outputDir, name);
+    const args = process.argv.slice(process.argv.findIndex((a) => a === 'test')).join(' ');
+    const entry: RunEntry = {
+      kind: 'tests',
+      when: new Date().toISOString(),
+      status: failed ? 'failed' : flaky ? 'warnings' : 'passed',
+      command: args.startsWith('test') ? `playwright ${args}` : 'playwright test',
+      summary: [`${passed} passed`, failed && `${failed} failed`, flaky && `${flaky} flaky`, skipped && `${skipped} skipped`].filter(Boolean).join(', '),
+      links: [
+        ...(this.htmlReport ? [{ label: 'Playwright report', file: this.htmlReport }] : []),
+        { label: 'Review (what failed and why)', file: out('testwhisper-review.md') },
+        { label: 'Bugs for Jira', file: out('testwhisper-bugs.md') },
+        { label: 'Bugs as CSV', file: out('testwhisper-bugs.csv') },
+        { label: 'Screenshots', file: out('testwhisper') },
+      ],
+      details: [
+        ...[...this.problems.values()].map((p) => ({
+          text: `${KINDS[p.kind].title.split(' ')[0]} ${p.test}: ${p.step} — ${p.reason.split('\n')[0].slice(0, 140)}`,
+          link: p.screenshot ? { label: 'screenshot', file: path.resolve(this.rootDir, p.screenshot) } : undefined,
+        })),
+        ...this.otherFailures.map((f) => ({ text: `❌ ${f.test} (${f.status}): ${f.error.split('\n')[0].slice(0, 140)}` })),
+      ],
+    };
+    return recordRun(this.rootDir, entry);
+  }
+
+  /** Everything about the run as JSON, for testwhisper fix: it reads this instead of the terminal */
+  private writeRunFile() {
+    const file = path.join(this.outputDir, 'testwhisper-run.json');
+    fs.mkdirSync(this.outputDir, { recursive: true });
+    const run = {
+      finished: new Date().toISOString(),
+      rootDir: this.rootDir,
+      counts: this.counts,
+      problems: [...this.problems.values()],
+      otherFailures: this.otherFailures,
+      heals: [...this.heals.values()],
+      flaky: this.flaky,
+      stats: this.stats,
+    };
+    fs.writeFileSync(file, JSON.stringify(run, null, 2));
   }
 
   /** Bug reports a person can paste into Jira, or import as CSV */

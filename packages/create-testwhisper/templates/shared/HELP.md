@@ -43,7 +43,19 @@ Run `npm run doctor`. It checks Node.js, Playwright, the AI model, the notes and
 | `npm run test:failed` | Only the tests that failed in the last run |
 | `npm run test:ui` | Normal Playwright tests in `tests/ui/`. No AI |
 | `npm run test:ai` | Everything in `tests/ai/`, test cases included |
-| `npm run report` | Opens the last report in the browser |
+| `npm run fix` | Runs the test cases, fixes what is safe to fix, and runs the failed ones again |
+| `npm run reports` | Lists every run and opens the reports page, with links to every result |
+| `npm run report` | Opens the last Playwright report in the browser |
+
+### Where are my results?
+All in `reports/`. Open **`reports/index.html`** (or run `npm run reports`): one page with every run, newest first, whether it passed, and links to open each result.
+
+| Run | Its results |
+|---|---|
+| 🧪 Tests | `reports/playwright-report/` (Playwright report), `reports/test-results/testwhisper-review.md` (what failed and why), `testwhisper-bugs.md` and `.csv` (for Jira), screenshots |
+| 🔧 Auto-fix | `reports/testwhisper-fix.md` (what was changed, what is left), `reports/fix-backups/` (the files before the change) |
+| 🔒 Security | `reports/security/index.html` |
+| ⚡ Page speed | `reports/perf/index.html` |
 
 ### How do I run only some tests?
 - One file: `npx playwright test --project=ai -g "login.md"`
@@ -135,6 +147,18 @@ Read the first line of the error, and `reports/test-results/testwhisper-review.m
 | 🤖 AI problem | The AI service did not answer | Run `npm run doctor` |
 
 The same cause is listed once, even if 50 tests failed because of it.
+
+### Can testwhisper fix failed tests by itself?
+Yes, the safe ones. `npm run fix` runs the test cases, reads what failed, and runs the failed ones again after each fix (up to 3 rounds):
+
+| Problem | What `fix` does |
+|---|---|
+| A step names a button or field that is not on the page, and one name on the page is clearly the same (`"Sign in"` → `"Log in"`) | Changes the step in the test case file. The old file is kept in `reports/fix-backups/` |
+| A package is not installed | Runs `npm install` |
+| A check failed (`Check that…`, `Expected:`) | **Never changed.** It may be a real bug: it goes to the Jira bug report |
+| No clear match on the page, a guardrail, the AI, a timeout | Left for you, with what is on the page now and what to try |
+
+`npm run fix -- --ask` asks before each change, `--dry-run` shows the changes without making them, `--last` starts from the run you just did. The list of changes is in `reports/testwhisper-fix.md`.
 
 ### A button was renamed. Do I need to fix every test?
 No. The AI finds the new button once, and the fix is saved in `.testwhisper/heals.json`. Other tests use it without AI.

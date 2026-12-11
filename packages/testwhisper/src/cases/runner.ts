@@ -40,6 +40,8 @@ export type Problem = {
   screenshot?: string;
   /** The row of test data, when the test runs with data */
   row?: Record<string, string>;
+  /** Names of the buttons, links, fields and headings on the page when it failed: testwhisper fix matches the step against them */
+  elements?: string[];
 };
 
 /** How much the AI was needed in one test */
@@ -64,6 +66,25 @@ export function openTarget(line: string, baseURL: string): string | null {
   if (/^(\/|https?:\/\/|\.\/)\S*$/i.test(rest)) return new URL(rest, baseURL).href;
   if (/^(|page|website|site|app|application|home ?page|start page|form|practice form)$/i.test(rest)) return baseURL;
   return null;
+}
+
+/** Runs in the page: what a person would call each button, link, field and heading (hidden menu items too) */
+export function pageNames(): string[] {
+  const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
+  const names = new Set<string>();
+  const selector = 'a, button, [role=button], [role=link], [role=menuitem], [role=tab], summary, label, h1, h2, h3, select, textarea, input';
+  for (const element of Array.from(document.querySelectorAll(selector))) {
+    const input = element as HTMLInputElement;
+    const name =
+      clean((element as HTMLElement).innerText) ||
+      clean(element.getAttribute('aria-label')) ||
+      clean(input.placeholder) ||
+      clean(['submit', 'button'].includes(input.type) ? input.value : '') ||
+      clean(element.getAttribute('title'));
+    if (name && name.length <= 60) names.add(name);
+    if (names.size >= 150) break;
+  }
+  return [...names];
 }
 
 export type CaseContext = {
@@ -116,8 +137,10 @@ export async function runCase(page: Page, testInfo: TestInfo, testCase: TestCase
       fs.writeFileSync(shotFile, shot);
       screenshot = path.relative(projectDir, shotFile).replace(/\\/g, '/');
     }
+    const elements = await page.evaluate(pageNames).catch(() => [] as string[]);
     const found: Problem = {
       kind,
+      elements,
       step: line,
       page: pagePath(page.url()),
       url: page.url(),

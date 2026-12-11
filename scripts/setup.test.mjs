@@ -60,7 +60,7 @@ for (const stack of Object.keys(STACKS)) {
     assert.match(workflow, /cat reports\/test-results\/testwhisper-review\.md/);
     assert.ok(fs.existsSync(path.join(dir, `tests/ai/cases.spec.${STACKS[stack].config}`)));
     const scripts = JSON.parse(read('package.json')).scripts;
-    for (const name of ['test:cases', 'test:generated', 'lint:cases', 'review', 'help']) assert.ok(scripts[name], name);
+    for (const name of ['test:cases', 'test:generated', 'lint:cases', 'review', 'help', 'fix', 'reports']) assert.ok(scripts[name], name);
     assert.match(read(`playwright.config.${STACKS[stack].config}`), /testwhisper\/reporter/);
     assert.match(read(`ai.config.${STACKS[stack].config}`), /knowledge:/);
   });

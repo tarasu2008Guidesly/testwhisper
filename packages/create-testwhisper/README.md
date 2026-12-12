@@ -35,6 +35,12 @@ Run it in your project's folder (not in a project that already has testwhisper: 
 - Your Playwright config, tsconfig, README, page objects and tests are not touched. If your config would also run `ai-tests/`, you are told the one line to paste.
 - It shows the plan first, and writes nothing until you say yes. `--dry-run` shows the plan only. It stops if your tracked files have changes that are not committed, so git can always undo it.
 
+## Install count (optional, off unless you say yes)
+
+At the end, the setup asks once: "Count this install? [y/n] (n)". Only if you type **y**, it sends one small message to whisperstudio.pro: `{"tool":"testwhisper","version":"…","kind":"new"}` (or `"add"`). No name, email, folder, website, AI settings or code, and nothing is saved on your computer. Pressing Enter means no.
+
+It is never asked with `--yes`, in CI, or when `DO_NOT_TRACK=1` or `TESTWHISPER_NO_COUNT=1` is set. If the counter cannot be reached, the setup carries on as normal.
+
 ## No Ollama yet?
 
 The setup asks what to do, with a numbered list: install Ollama now (winget on Windows, Homebrew on Mac, the official script on Linux), use a cloud AI instead, or skip. It then starts Ollama and shows the models, with their sizes.

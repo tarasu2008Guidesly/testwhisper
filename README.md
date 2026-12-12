@@ -76,6 +76,7 @@ It asks a few questions, installs everything, and checks that it works. You need
 - The AI can only use the website in your settings.
 - It cannot pay, delete an account, or type card numbers.
 - It sends forms only if you allow it, and places orders only if you allow it.
+- The setup can count your install only if you answer yes to one question at the end (default: no). It sends the tool name and version, nothing else.
 - It can log in with a password it never sees.
 - `.env` and `.auth` are ignored by git. A check before every commit takes them out if someone adds them by mistake.
 - Checks never heal themselves, so AI cannot hide a real bug. A fix is used only until someone rejects it.

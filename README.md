@@ -40,6 +40,20 @@ It asks a few questions, installs everything, and checks that it works. You need
 | AI | Ollama (local, free, no key), Groq, OpenAI, Google Gemini, Anthropic Claude, OpenRouter, any OpenAI-compatible service |
 | CI | GitHub Actions: normal tests on every push, AI tests every night |
 
+## How it works
+
+```mermaid
+flowchart LR
+    A["📝 Plain-English<br/>test case"] --> B["🤖 AI does each step<br/>in a real browser"]
+    B --> C["💾 Steps saved,<br/>passed test becomes<br/>Playwright code"]
+    C --> D["⚡ Next runs:<br/>no AI needed"]
+    D -->|page changed| E["🩹 Step heals<br/>(checks never heal)"]
+    E --> F["👀 You review<br/>each fix"]
+```
+
+Simple steps (open, click "…", type "…" in …) and exact checks run directly, without AI. The AI only does what needs it.
+The full picture, with the agent loop, the guardrails and the 8 healing layers: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
 ## What you get
 
 - **Help while you write test cases**: VS Code shortcuts (`tc`, `click`, `check`…) in `.md` files, `npx testwhisper cases lint` with no AI, and the AI writes cases from acceptance criteria (`cases new`) or adds the missing ones (`cases complete`).

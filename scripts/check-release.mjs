@@ -19,6 +19,8 @@ const ALLOWED_HOSTS = [
   'example.org', 'testwhisper.invalid', '169.254.169.254',
   'api.groq.com', 'console.groq.com', 'api.openai.com', 'platform.openai.com', 'generativelanguage.googleapis.com', 'aistudio.google.com',
   'api.anthropic.com', 'console.anthropic.com', 'openrouter.ai', 'ollama.com', 'nodejs.org',
+  // The project's own website: the opt-in install count and the email updates page
+  'www.whisperstudio.pro',
 ];
 
 // The other languages are private. Once published under the MIT licence, they could not be taken back.

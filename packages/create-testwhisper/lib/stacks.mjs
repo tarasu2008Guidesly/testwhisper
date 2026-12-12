@@ -17,5 +17,5 @@ export const STACKS = {
 // Languages announced as coming soon. Empty: none are shown for now (to show them: ['Java', 'Python', 'C#', 'Cypress', 'Go'])
 export const COMING_SOON = [];
 
-// A public form where users say which one they need. Nothing is shown while it is empty, and nothing is ever sent by the setup itself.
+// A public form where users say which one they need. Nothing is shown while it is empty. (The only thing the setup can send is the opt-in install count in count.mjs.)
 export const VOTE_URL = '';

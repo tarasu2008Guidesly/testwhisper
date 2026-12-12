@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { addGitignore, addScripts, addWorkflow, aiConfig, envFile, gitignore, packageJson, readme, workflow } from './lib/files.mjs';
 import { PROVIDERS } from './lib/providers.mjs';
+import { askToCount, UPDATES_URL } from './lib/count.mjs';
 import { COMING_SOON, STACKS, VOTE_URL } from './lib/stacks.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -339,6 +340,7 @@ async function main() {
     if (fs.existsSync(path.join(dir, 'node_modules'))) ready = run('npx testwhisper doctor', dir) && ready;
   }
   const opened = await openInEditor(dir);
+  await askToCount({ yesNo, interactive: Boolean(prompt && process.stdin.isTTY), version: VERSION, kind: 'new' });
   prompt?.close();
   nextSteps(dir, stack, ready, opened);
 }
@@ -383,6 +385,7 @@ function nextSteps(dir, id, ready, opened = false) {
   console.log(`\nThen write your own test cases in plain English in tests/cases/ and run: npm run test:cases`);
   console.log(`Not sure how? Open HELP.md or run: npm run help`);
   if (VOTE_URL && COMING_SOON.length) console.log(`\nNeed ${COMING_SOON.join(', ')}? Tell us which one: ${VOTE_URL}`);
+  console.log(`\n📬 News and new features, by email (free, leave any time): ${UPDATES_URL}`);
 }
 
 
@@ -561,6 +564,7 @@ async function addToProject(root) {
     }
     if (ready) ready = run('npm run tw:doctor', root);
   }
+  await askToCount({ yesNo, interactive: Boolean(prompt && process.stdin.isTTY), version: VERSION, kind: 'add' });
   prompt?.close();
   console.log(`\n${ready ? '🚀 Ready!' : flags.install ? 'Almost ready. Fix the points above first.' : 'Next: npm install'}`);
   for (const line of manual) console.log(`\n✋ Still to do: ${line}`);
@@ -568,6 +572,7 @@ async function addToProject(root) {
   console.log(`Then add your own test cases in ${folder}/tests/cases/ and run: npm run tw:cases`);
   console.log(`Help: ${folder}/HELP.md, or npm run tw:help.`);
   console.log(`To undo: delete the ${folder} folder${addWorkflowFile ? ' and .github/workflows/testwhisper.yml' : ''}, then run: git checkout package.json package-lock.json .gitignore`);
+  console.log(`\n📬 News and new features, by email (free, leave any time): ${UPDATES_URL}`);
 }
 
 main().catch((error) => stop(error.message));
